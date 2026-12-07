@@ -92,20 +92,15 @@ function buildPublicOptions(routing) {
 }
 
 export default async function ContactPage() {
-  const [settingsRaw, referralRaw, routingRaw, locationsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
-    sanityFetch(queries.referralInfo),
+  const [routingRaw, locationsRaw, pageContentRaw] = await Promise.all([
     sanityFetch(queries.contactRouting),
     sanityFetch(queries.contactLocations),
     sanityFetch(queries.pageContent)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const referral = JSON.parse(JSON.stringify(referralRaw || {}))
   const routing = JSON.parse(JSON.stringify(routingRaw || {}))
   const locationsData = JSON.parse(JSON.stringify(locationsRaw || {}))
   const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
-  const referralNote = typeof referral.howToRefer === 'string' ? referral.howToRefer : ''
 
   const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || ''
   const publicOptions = buildPublicOptions(routing)

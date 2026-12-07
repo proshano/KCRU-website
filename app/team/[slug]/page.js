@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
-import { sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
+import { avatarUrlFor, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
 import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publications'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { getProvenanceIds } from '@/lib/publicationIdentity'
@@ -293,8 +293,8 @@ export default async function TeamMemberPage({ params }) {
           researchers={(researchers || []).map(r => ({
             _id: r._id,
             name: r.name,
-            slug: r.slug,
-            photo: r.photo
+            slug: typeof r.slug === 'string' ? r.slug : r.slug?.current || '',
+            photoUrl: avatarUrlFor(r.photo, 64),
           }))}
         />
 

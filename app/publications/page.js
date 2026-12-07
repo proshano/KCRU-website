@@ -1,4 +1,4 @@
-import { sanityFetch, queries } from '@/lib/sanity'
+import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
 import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publications'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { pickProvenanceForPublications, toPublicationBrowserRecord } from '@/lib/publicationUtils'
@@ -63,8 +63,8 @@ export default async function PublicationsPage() {
   const researcherChips = researchers.map((r) => ({
     _id: r._id,
     name: r.name,
-    slug: r.slug,
-    photo: r.photo
+    slug: typeof r.slug === 'string' ? r.slug : r.slug?.current || '',
+    photoUrl: avatarUrlFor(r.photo, 64),
   }))
 
   // Strip researchers to plain objects to avoid circular references

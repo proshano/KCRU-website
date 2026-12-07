@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { urlFor } from '@/lib/sanity'
 
 // `trials` carry only what the card shows (buildFeaturedTrials in app/page.js): slug,
 // status, title and the investigators already resolved from the study teams.
@@ -48,7 +47,7 @@ export default function FeaturedStudy({ trials = [] }) {
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick() }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="relative mt-8 block cursor-pointer overflow-hidden bg-gradient-to-br from-[#F5F3F0] to-[#EEEBE6] p-5 transition-all sm:p-7"
+      className="relative mt-8 block cursor-pointer overflow-hidden bg-gradient-to-br from-[#F5F3F0] to-[#EEEBE6] p-5 transition-colors sm:p-7"
       style={{ 
         minHeight: '250px',
         flexShrink: 0, 
@@ -78,7 +77,7 @@ export default function FeaturedStudy({ trials = [] }) {
               key={pi.key}
               className="inline-flex max-w-full items-center gap-2 rounded-full border border-black/[0.06] bg-white/60 px-3 py-1.5 text-sm font-medium text-purple"
             >
-              <Avatar photo={pi.photo} name={pi.name} />
+              <Avatar photoUrl={pi.photoUrl} name={pi.name} />
               <span className="truncate">{pi.name}</span>
               {pi.siteName && <span className="truncate font-normal text-[#666]">· {pi.siteName}</span>}
             </span>
@@ -95,12 +94,11 @@ export default function FeaturedStudy({ trials = [] }) {
   )
 }
 
-function Avatar({ photo, name }) {
-  if (photo) {
-    const src = urlFor(photo).width(48).height(48).fit('crop').url()
+function Avatar({ photoUrl, name }) {
+  if (photoUrl) {
     return (
       <Image
-        src={src}
+        src={photoUrl}
         alt={name || ''}
         width={20}
         height={20}

@@ -1,31 +1,10 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { TrialSection } from './TrialCards'
-import { getTherapeuticAreaLabel } from '@/lib/communicationOptions'
-import { listTeamInvestigators, recruitmentSiteNames, resolveStudyTeams } from '@/lib/studyTeams'
-
-/**
- * Normalize text for search - lowercase, remove special chars, collapse spaces
- */
-function normalizeText(text) {
-  if (!text) return ''
-  return text
-    .toLowerCase()
-    .replace(/[-_./\\:;,()[\]{}'"]/g, ' ')  // Replace special chars with spaces
-    .replace(/\s+/g, ' ')                    // Collapse multiple spaces
-    .trim()
-}
-
-/**
- * Check if all search words appear in the text (in any order)
- */
-function matchesAllWords(text, searchWords) {
-  const normalizedText = normalizeText(text)
-  return searchWords.every(word => normalizedText.includes(word))
-}
+import { matchesTrialSearch, normalizeTrialSearchText } from '@/lib/trialSearch'
 
 /**
  * Reports the ?area= query parameter. It lives in its own Suspense boundary because the
@@ -43,8 +22,18 @@ function AreaParamSync({ onChange }) {
   return null
 }
 
+function isModifiedClick(event) {
+  return (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button !== 0
+  )
+}
+
 /**
- * Client component for trials page with search functionality
+ * Client component for trials page with instant area filtering and search
  */
 export default function TrialsClient({ allTrials, areas }) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -52,60 +41,105 @@ export default function TrialsClient({ allTrials, areas }) {
   // after hydration, so a plain /trials visit renders the same before and after.
   const [selectedArea, setSelectedArea] = useState(null)
 
-  // Filter by therapeutic area first (from URL param)
+  const selectArea = useCallback((nextArea, event) => {
+    if (event) {
+      if (isModifiedClick(event)) return
+      event.preventDefault()
+    }
+    const normalized = nextArea || null
+    setSelectedArea(normalized)
+    if (typeof window !== 'undefined') {
+      const nextHref = normalized ? `/trials?area=${encodeURIComponent(normalized)}` : '/trials'
+      const currentHref = `${window.location.pathname}${window.location.search}`
+      if (currentHref !== nextHref) {
+        window.history.pushState(null, '', nextHref)
+      }
+    }
+  }, [])
+
+  const clearFilters = useCallback(() => {
+    setSearchQuery('')
+    if (selectedArea) {
+      selectArea(null)
+    }
+  }, [selectedArea, selectArea])
+
+  // Filter by therapeutic area first (from URL param or instant pill click)
   const areaFilteredTrials = useMemo(() => {
     if (!selectedArea) return allTrials
-    return allTrials.filter(t => 
-      t.therapeuticAreas?.some(a => a.slug === selectedArea)
+    return allTrials.filter((t) =>
+      Array.isArray(t.areaSlugs)
+        ? t.areaSlugs.includes(selectedArea)
+        : t.therapeuticAreas?.some((a) => a.slug === selectedArea)
     )
   }, [allTrials, selectedArea])
 
-  // Then filter by search query
+  // Then filter by search query using server-precomputed normalized searchText
   const trials = useMemo(() => {
     if (!searchQuery.trim()) return areaFilteredTrials
-    
-    // Split query into words for flexible matching
-    const searchWords = normalizeText(searchQuery).split(' ').filter(w => w.length > 0)
+
+    const searchWords = normalizeTrialSearchText(searchQuery).split(' ').filter(Boolean)
     if (searchWords.length === 0) return areaFilteredTrials
-    
-    return areaFilteredTrials.filter(trial => {
-      const therapeuticLabels =
-        trial.therapeuticAreas?.map((area) => getTherapeuticAreaLabel(area?.name)).filter(Boolean) || []
-      const therapeuticRaw = trial.therapeuticAreas?.map((area) => area?.name).filter(Boolean) || []
-      const teams = resolveStudyTeams(trial)
-      // Build a combined searchable text for the trial
-      const searchableFields = [
-        trial.title,
-        trial.nctId,
-        trial.ctGovData?.sponsor,
-        trial.laySummary,
-        ...listTeamInvestigators(teams).flatMap((pi) => [pi.name, pi.siteName]),
-        ...recruitmentSiteNames(trial),
-        ...therapeuticLabels,
-        ...therapeuticRaw,
-        ...(trial.therapeuticAreas?.map(a => a.shortLabel) || []),
-      ].filter(Boolean)
-      
-      // Check if all search words appear in any of the fields
-      const combinedText = searchableFields.join(' ')
-      return matchesAllWords(combinedText, searchWords)
-    })
+
+    return areaFilteredTrials.filter((trial) => matchesTrialSearch(trial, searchWords))
   }, [areaFilteredTrials, searchQuery])
 
-  // Separate by status
-  const recruitingTrials = trials.filter(t => t.status === 'recruiting')
-  const comingSoonTrials = trials.filter(t => t.status === 'coming_soon')
-  const activeNotRecruitingTrials = trials.filter(t => 
-    t.status === 'active_not_recruiting' || t.status === 'closed'
-  )
-  const completedTrials = trials.filter(t => t.status === 'completed')
+  // Separate filtered trials by status in a single pass
+  const {
+    recruitingTrials,
+    comingSoonTrials,
+    activeNotRecruitingTrials,
+    completedTrials,
+  } = useMemo(() => {
+    const recruiting = []
+    const comingSoon = []
+    const activeNotRecruiting = []
+    const completed = []
 
-  // Count recruiting for each area (unaffected by search)
-  const recruitingCount = allTrials.filter(t => t.status === 'recruiting').length
-  const comingSoonCount = allTrials.filter(t => t.status === 'coming_soon').length
-  const activeNotRecruitingCount = allTrials.filter(t => 
-    t.status === 'active_not_recruiting' || t.status === 'closed'
-  ).length
+    for (const t of trials) {
+      if (t.status === 'recruiting') recruiting.push(t)
+      else if (t.status === 'coming_soon') comingSoon.push(t)
+      else if (t.status === 'active_not_recruiting' || t.status === 'closed') activeNotRecruiting.push(t)
+      else if (t.status === 'completed') completed.push(t)
+    }
+
+    return {
+      recruitingTrials: recruiting,
+      comingSoonTrials: comingSoon,
+      activeNotRecruitingTrials: activeNotRecruiting,
+      completedTrials: completed,
+    }
+  }, [trials])
+
+  // Overall status counts (unaffected by search or area filter)
+  const { recruitingCount, comingSoonCount, activeNotRecruitingCount } = useMemo(() => {
+    let recruiting = 0
+    let comingSoon = 0
+    let activeNotRecruiting = 0
+
+    for (const t of allTrials) {
+      if (t.status === 'recruiting') recruiting += 1
+      else if (t.status === 'coming_soon') comingSoon += 1
+      else if (t.status === 'active_not_recruiting' || t.status === 'closed') activeNotRecruiting += 1
+    }
+
+    return {
+      recruitingCount: recruiting,
+      comingSoonCount: comingSoon,
+      activeNotRecruitingCount: activeNotRecruiting,
+    }
+  }, [allTrials])
+
+  const visibleAreas = useMemo(
+    () => areas.filter((a) => a.trialCount > 0),
+    [areas]
+  )
+
+  const selectedAreaLabel = useMemo(() => {
+    if (!selectedArea) return ''
+    const match = areas.find((a) => a.slug === selectedArea)
+    return match?.label || match?.name || selectedArea
+  }, [areas, selectedArea])
 
   return (
     <>
@@ -186,7 +220,8 @@ export default function TrialsClient({ allTrials, areas }) {
             <Link
               href="/trials"
               prefetch={false}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-full transition ${
+              onClick={(event) => selectArea(null, event)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-full transition-colors ${
                 !selectedArea
                   ? 'bg-purple text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -197,15 +232,16 @@ export default function TrialsClient({ allTrials, areas }) {
                 ({allTrials.length})
               </span>
             </Link>
-            {areas.filter(a => a.trialCount > 0).map((area) => {
+            {visibleAreas.map((area) => {
               const isActive = selectedArea === area.slug
-              const label = getTherapeuticAreaLabel(area?.name)
+              const label = area.label || area.name
               return (
                 <Link
                   key={area._id}
-                  href={`/trials?area=${area.slug}`}
+                  href={`/trials?area=${encodeURIComponent(area.slug)}`}
                   prefetch={false}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-full transition ${
+                  onClick={(event) => selectArea(area.slug, event)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-full transition-colors ${
                     isActive
                       ? 'bg-purple text-white'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -230,7 +266,7 @@ export default function TrialsClient({ allTrials, areas }) {
             Showing {trials.length} {trials.length === 1 ? 'study' : 'studies'}
             {selectedArea && (
               <> in <span className="font-medium text-gray-900">
-                {getTherapeuticAreaLabel(areas.find(a => a.slug === selectedArea)?.name) || selectedArea}
+                {selectedAreaLabel}
               </span></>
             )}
             {searchQuery && (
@@ -239,12 +275,8 @@ export default function TrialsClient({ allTrials, areas }) {
           </span>
           {(selectedArea || searchQuery) && (
             <button
-              onClick={() => {
-                setSearchQuery('')
-                if (selectedArea) {
-                  window.location.href = '/trials'
-                }
-              }}
+              type="button"
+              onClick={clearFilters}
               className="text-purple hover:text-purple/80 font-medium"
             >
               Clear {selectedArea && searchQuery ? 'all' : 'filter'}
@@ -310,12 +342,8 @@ export default function TrialsClient({ allTrials, areas }) {
           </p>
           {(searchQuery || selectedArea) && (
             <button
-              onClick={() => {
-                setSearchQuery('')
-                if (selectedArea) {
-                  window.location.href = '/trials'
-                }
-              }}
+              type="button"
+              onClick={clearFilters}
               className="mt-4 text-purple hover:text-purple/80 font-medium text-sm"
             >
               Clear filters

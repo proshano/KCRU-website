@@ -5,7 +5,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { getShareButtons, shareIcons } from '@/lib/sharing'
-import { urlFor } from '@/lib/sanity'
 import { comparePublicationsByDisplayDate, findResearchersForPublication } from '@/lib/publicationUtils'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { getPublicationAnchorId, getPublicationKey, revealLinkedPublication } from '@/lib/publicationIdentity'
@@ -442,16 +441,19 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
       </div>
       {matchedResearchers.length > 0 && (
         <div className="flex flex-wrap gap-2 text-sm">
-          {matchedResearchers.map((r) => (
-            <Link
-              key={r._id}
-              href={r.slug?.current ? `/team/${r.slug.current}` : '#'}
-              className="inline-flex items-center gap-2 border border-black/[0.08] px-3 py-1.5 hover:border-purple transition-colors"
-            >
-              <Avatar photo={r.photo} name={r.name} />
-              <span className="text-purple font-medium">{r.name}</span>
-            </Link>
-          ))}
+          {matchedResearchers.map((r) => {
+            const researcherSlug = typeof r.slug === 'string' ? r.slug : r.slug?.current
+            return (
+              <Link
+                key={r._id}
+                href={researcherSlug ? `/team/${researcherSlug}` : '#'}
+                className="inline-flex items-center gap-2 border border-black/[0.08] px-3 py-1.5 hover:border-purple transition-colors"
+              >
+                <Avatar photoUrl={r.photoUrl} name={r.name} />
+                <span className="text-purple font-medium">{r.name}</span>
+              </Link>
+            )
+          })}
         </div>
       )}
       {pub.laySummary && (
@@ -488,7 +490,7 @@ function ClassificationTags({ pub, onTagClick, activeFilter }) {
             onClick={() => onTagClick(tag.type, tag.name)}
             className={`
               inline-block px-2 py-0.5 rounded-full font-medium cursor-pointer
-              transition-all hover:scale-105
+              transition-[transform,background-color,color] hover:scale-105
               ${isActive 
                 ? 'bg-purple text-white' 
                 : 'bg-purple/10 text-purple hover:bg-purple/20'
@@ -504,12 +506,11 @@ function ClassificationTags({ pub, onTagClick, activeFilter }) {
   )
 }
 
-function Avatar({ photo, name }) {
-  if (photo) {
-    const src = urlFor(photo).width(64).height(64).fit('crop').url()
+function Avatar({ photoUrl, name }) {
+  if (photoUrl) {
     return (
       <Image
-        src={src}
+        src={photoUrl}
         alt=""
         width={24}
         height={24}

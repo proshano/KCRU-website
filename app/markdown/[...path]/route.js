@@ -162,8 +162,10 @@ function finalizeMarkdown(lines) {
 }
 
 async function buildHomeMarkdown() {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  const contentRaw = await sanityFetch(queries.pageContent)
+  const [settingsRaw, contentRaw] = await Promise.all([
+    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.pageContent)
+  ])
   const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
   const content = JSON.parse(JSON.stringify(contentRaw || {}))
   const baseUrl = getSiteBaseUrl()

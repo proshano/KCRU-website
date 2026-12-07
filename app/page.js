@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
-import { sanityFetch, queries, urlFor } from '@/lib/sanity'
+import { avatarUrlFor, sanityFetch, queries, urlFor } from '@/lib/sanity'
 import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publications'
 import { getProvenanceIds, getPublicationKey } from '@/lib/publicationIdentity'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
@@ -11,7 +11,7 @@ import FeaturedStudy from './components/FeaturedStudy'
 export const revalidate = 600
 
 // The featured-study card is a client component, so only what it renders crosses to
-// the browser: the lay summaries and full team objects stay out of the page payload.
+// the browser: lay summaries, full team objects and Sanity image objects stay on the server.
 function buildFeaturedTrials(trials) {
   return trials.map((trial) => ({
     _id: trial._id,
@@ -22,7 +22,7 @@ function buildFeaturedTrials(trials) {
       key,
       name,
       siteName,
-      photo,
+      photoUrl: avatarUrlFor(photo, 48),
     })),
   }))
 }
@@ -37,18 +37,16 @@ function parseAssetDimensions(dimensions) {
 }
 
 export default async function HomePage() {
-  const [settingsRaw, trialsRaw = [], researchersRaw = [], newsRaw = []] = await Promise.all([
+  const [settingsRaw, trialsRaw = [], researchersRaw = []] = await Promise.all([
     sanityFetch(queries.siteSettings),
     sanityFetch(queries.trialSummaries),
     sanityFetch(queries.allResearchers),
-    sanityFetch(queries.recentNews),
   ])
 
   // Strip ALL Sanity data to plain JSON to break any circular references
   const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
   const trials = JSON.parse(JSON.stringify(trialsRaw || []))
   const researchers = JSON.parse(JSON.stringify(researchersRaw || []))
-  const news = JSON.parse(JSON.stringify(newsRaw || []))
 
   const normalizeCategory = (category) => {
     const value = (category || '').toString().toLowerCase()
@@ -162,17 +160,6 @@ export default async function HomePage() {
       href: '/publications'
     }
   ]
-
-  const formatPublishedLabel = pub => {
-    if (pub?.publishedAt) {
-      const dt = new Date(pub.publishedAt)
-      if (!Number.isNaN(dt.getTime())) {
-        return dt.toLocaleString('en-US', { month: 'short', year: 'numeric' })
-      }
-    }
-    if (pub?.year) return pub.year
-    return 'Recent'
-  }
 
   // Sort publications by year (most recent first), then by number of investigators (more first)
   const investigatorLookup = new Map((normalizedResearchers || []).map(r => [r._id, r.name]))
@@ -381,106 +368,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-	      {/* Publications Ticker */}
-	      {tickerItems.length > 0 && (
-	        <>
-	        <style>{`
-	          @keyframes tickerAnim {
-	            0% { transform: translate3d(0, 0, 0); }
-	            100% { transform: translate3d(-50%, 0, 0); }
-	          }
-	          @-webkit-keyframes tickerAnim {
-	            0% { transform: translate3d(0, 0, 0); }
-	            100% { transform: translate3d(-50%, 0, 0); }
-	          }
-	          .ticker-track {
-	            display: flex;
-	            gap: 20px;
-	            padding: 4px 48px 8px;
-	            width: max-content;
-	            min-width: 100%;
-	            animation: tickerAnim 70s linear infinite;
-	            -webkit-animation: tickerAnim 70s linear infinite;
-	            animation-play-state: running;
-	            will-change: transform;
-	          }
-	          .ticker-track:hover,
-	          .ticker-track:focus-within {
-	            animation-play-state: paused;
-	            -webkit-animation-play-state: paused;
-	          }
-	          @media (max-width: 768px) {
-	            .ticker-track {
-	              animation-duration: 55s;
-	              -webkit-animation-duration: 55s;
-	            }
-	          }
-	          @media (max-width: 640px) {
-	            .ticker-track {
-	              gap: 14px;
-	              padding: 4px 16px 8px;
-	            }
-	          }
-	          @media (prefers-reduced-motion: reduce) {
-	            .ticker-track {
-	              animation-duration: 140s;
-	              -webkit-animation-duration: 140s;
-	            }
-	          }
-	          .ticker-card {
-	            display: flex;
-	            flex-direction: column;
-	            gap: 6px;
-            width: 320px;
-            min-width: 320px;
-            padding: 14px 18px;
-            border-radius: 10px;
-            background: #2a2a2a;
-            border: 1px solid #444;
-            text-decoration: none;
-            flex-shrink: 0;
-            transition: transform 140ms ease, box-shadow 160ms ease, border-color 140ms ease;
-          }
-          .ticker-card:hover,
-          .ticker-card:focus-visible {
-            transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-            border-color: #6c4ba5;
-            outline: none;
-          }
-          .ticker-card:active {
-            transform: translateY(0) scale(0.99);
-          }
-          .ticker-title {
-            font-size: 13px;
-            font-weight: 600;
-            line-height: 1.35;
-            color: #ffffff;
-          }
-          .ticker-journal {
-            font-size: 10px;
-            font-weight: 600;
-            color: #B8A0D2;
-            letter-spacing: 0.02em;
-          }
-          .ticker-authors {
-            font-size: 11px;
-            color: #888;
-            line-height: 1.4;
-          }
-          @media (max-width: 640px) {
-            .ticker-card {
-              width: min(17rem, calc(100vw - 2.5rem));
-              min-width: min(17rem, calc(100vw - 2.5rem));
-              padding: 14px 16px;
-            }
-            .ticker-title,
-            .ticker-journal,
-            .ticker-authors {
-              width: 100%;
-            }
-          }
-        `}</style>
+      {/* Publications Ticker */}
+      {tickerItems.length > 0 && (
         <div style={{ background: '#1a1a1a', padding: '10px 0', overflow: 'hidden' }}>
           <div style={{ color: '#666', fontSize: '10px', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', margin: '0 0 10px 48px' }}>
             Recent research
@@ -518,7 +407,6 @@ export default async function HomePage() {
             ))}
           </div>
         </div>
-        </>
       )}
     </>
   )

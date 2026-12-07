@@ -2,9 +2,6 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { urlFor } from '@/lib/sanity'
-import { getTherapeuticAreaLabel } from '@/lib/communicationOptions'
-import { listTeamInvestigators, recruitmentSiteNames, resolveStudyTeams } from '@/lib/studyTeams'
 
 const statusConfig = {
   recruiting: { 
@@ -71,15 +68,13 @@ export function TrialSection({ title, subtitle, trials, defaultOpen = true, dotC
  * Single trial item (like PublicationItem)
  */
 function TrialItem({ trial }) {
-  const config = statusConfig[trial.status] || statusConfig.recruiting
   const slugValue = trial.slug?.current || trial.slug
   const hasDetailPage = !!slugValue
-  const ctGovUrl = trial.nctId ? `https://clinicaltrials.gov/study/${trial.nctId}` : null
   const summaryText = trial.laySummary || ''
-  const investigators = listTeamInvestigators(resolveStudyTeams(trial))
-  const locations = recruitmentSiteNames(trial)
-  const therapeuticLabels =
-    trial.therapeuticAreas?.map((area) => getTherapeuticAreaLabel(area?.name)).filter(Boolean) || []
+  const sponsor = trial.sponsor || trial.ctGovData?.sponsor || null
+  const investigators = Array.isArray(trial.investigators) ? trial.investigators : []
+  const locations = Array.isArray(trial.locations) ? trial.locations : []
+  const therapeuticLabels = Array.isArray(trial.therapeuticLabels) ? trial.therapeuticLabels : []
 
   return (
     <article className="p-6 space-y-3 hover:bg-[#fafafa] transition-colors">
@@ -102,11 +97,11 @@ function TrialItem({ trial }) {
           </h3>
 
           {/* Therapeutic areas + Sponsor */}
-          {(therapeuticLabels.length > 0 || trial.ctGovData?.sponsor) && (
+          {(therapeuticLabels.length > 0 || sponsor) && (
             <p className="text-sm text-[#666]">
               {therapeuticLabels.length > 0 && therapeuticLabels.join(', ')}
-              {therapeuticLabels.length > 0 && trial.ctGovData?.sponsor && ' · '}
-              {trial.ctGovData?.sponsor}
+              {therapeuticLabels.length > 0 && sponsor && ' · '}
+              {sponsor}
             </p>
           )}
         </div>
@@ -148,7 +143,7 @@ export function TrialCardCompact({ trial }) {
   const hasDetailPage = !!slugValue
   const ctGovUrl = trial.nctId ? `https://clinicaltrials.gov/study/${trial.nctId}` : null
 
-  const handleCardClick = (e) => {
+  const handleCardClick = () => {
     if (hasDetailPage) {
       window.location.href = `/trials/${slugValue}`
     }
@@ -157,7 +152,7 @@ export function TrialCardCompact({ trial }) {
   return (
     <article 
       onClick={handleCardClick}
-      className="group block p-4 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 hover:border-gray-300 transition-all cursor-pointer"
+      className="group block p-4 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 hover:border-gray-300 transition-colors cursor-pointer"
     >
       <div className="flex items-start justify-between gap-2 mb-2">
         <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${config.style}`}>
@@ -190,7 +185,7 @@ export function InvestigatorBadge({ investigator }) {
   const startingSoon = investigator.status === 'not_yet_enrolling'
   const content = (
     <>
-      <Avatar photo={investigator.photo} name={investigator.name} />
+      <Avatar photoUrl={investigator.photoUrl} name={investigator.name} />
       <span className="text-purple font-medium">{investigator.name}</span>
       {investigator.siteName && <span className="text-[#666]">· {investigator.siteName}</span>}
       {startingSoon && <span className="text-xs text-amber-700">starting soon</span>}
@@ -209,12 +204,11 @@ export function InvestigatorBadge({ investigator }) {
   )
 }
 
-function Avatar({ photo, name }) {
-  if (photo) {
-    const src = urlFor(photo).width(64).height(64).fit('crop').url()
+function Avatar({ photoUrl, name }) {
+  if (photoUrl) {
     return (
       <Image
-        src={src}
+        src={photoUrl}
         alt={name || ''}
         width={24}
         height={24}

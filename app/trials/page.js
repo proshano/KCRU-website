@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { sanityFetch, queries } from '@/lib/sanity'
+import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
 import TrialsClient from './TrialsClient'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import { isTrialMatchingAssistantEnabled } from '@/lib/trialMatchingSettings'
+import { buildTrialAreaOption, buildTrialListItem } from '@/lib/trialListView'
 
 // Revalidate every 30 minutes
 export const revalidate = 1800
@@ -51,9 +52,12 @@ export default async function TrialsPage() {
     sanityFetch(queries.pageContent),
     sanityFetch(queries.siteSettings),
   ])
-  
-  const allTrials = JSON.parse(JSON.stringify(trialsRaw || []))
-  const areas = JSON.parse(JSON.stringify(areasRaw || []))
+
+  const getAvatarUrl = (photo) => avatarUrlFor(photo, 64)
+  const allTrials = (Array.isArray(trialsRaw) ? trialsRaw : []).map((trial) =>
+    buildTrialListItem(trial, { getAvatarUrl })
+  )
+  const areas = (Array.isArray(areasRaw) ? areasRaw : []).map(buildTrialAreaOption)
   const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
   const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
   const isTrialMatchingEnabled = isTrialMatchingAssistantEnabled(settings)
