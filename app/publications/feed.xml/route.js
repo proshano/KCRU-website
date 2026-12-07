@@ -11,14 +11,14 @@ export const revalidate = 3600
 export async function GET() {
   const [cache, settingsRaw, pageContentRaw, researchersRaw] = await Promise.all([
     readCache(),
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent),
     sanityFetch(queries.allResearchers),
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
-  const researchers = JSON.parse(JSON.stringify(researchersRaw || []))
+  const settings = settingsRaw || {}
+  const content = pageContentRaw || {}
+  const researchers = Array.isArray(researchersRaw) ? researchersRaw : []
 
   const siteTitle = resolveSiteTitle(settings)
   const siteUrl = getSiteBaseUrl()

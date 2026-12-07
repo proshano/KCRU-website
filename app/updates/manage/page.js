@@ -10,11 +10,11 @@ export const revalidate = 3600
 
 export default async function ManageUpdatesPage() {
   const [settingsRaw, areas, sites] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     fetchTherapeuticAreas(),
     fetchSites(),
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settings = settingsRaw || {}
   const interestAreaOptions = buildTherapeuticAreaOptions(areas)
   const practiceSiteOptions = buildSiteOptions(sites)
 

@@ -17,12 +17,12 @@ function asTitle(value, fallback) {
 
 export async function GET() {
   const [settingsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const settings = settingsRaw || {}
+  const content = pageContentRaw || {}
   const baseUrl = getSiteBaseUrl()
   const siteTitle = resolveSiteTitle(settings)
   const descriptionSource = resolveSiteDescription(settings) || settings?.tagline || siteTitle

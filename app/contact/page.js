@@ -7,12 +7,12 @@ export const revalidate = 3600
 
 export async function generateMetadata() {
   const [settingsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const settings = settingsRaw || {}
+  const content = pageContentRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = content.contactTitle || 'Contact'
   const description = normalizeDescription(
@@ -98,9 +98,9 @@ export default async function ContactPage() {
     sanityFetch(queries.pageContent)
   ])
 
-  const routing = JSON.parse(JSON.stringify(routingRaw || {}))
-  const locationsData = JSON.parse(JSON.stringify(locationsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const routing = routingRaw || {}
+  const locationsData = locationsRaw || {}
+  const content = pageContentRaw || {}
 
   const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || ''
   const publicOptions = buildPublicOptions(routing)

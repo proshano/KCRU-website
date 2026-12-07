@@ -38,15 +38,14 @@ function parseAssetDimensions(dimensions) {
 
 export default async function HomePage() {
   const [settingsRaw, trialsRaw = [], researchersRaw = []] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.trialSummaries),
     sanityFetch(queries.allResearchers),
   ])
 
-  // Strip ALL Sanity data to plain JSON to break any circular references
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const trials = JSON.parse(JSON.stringify(trialsRaw || []))
-  const researchers = JSON.parse(JSON.stringify(researchersRaw || []))
+  const settings = settingsRaw || {}
+  const trials = Array.isArray(trialsRaw) ? trialsRaw : []
+  const researchers = Array.isArray(researchersRaw) ? researchersRaw : []
 
   const normalizeCategory = (category) => {
     const value = (category || '').toString().toLowerCase()

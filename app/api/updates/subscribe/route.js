@@ -112,7 +112,7 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Please select a valid specialty.' }, { status: 400 })
   }
 
-  const siteSettings = await sanityFetch(queries.siteSettings)
+  const siteSettings = await sanityFetch(queries.publicSiteSettings)
   const publicCorrespondenceValues = new Set(
     getPublicCorrespondenceOptions(
       Array.from(CORRESPONDENCE_VALUES, (value) => ({ value })),

@@ -96,3 +96,33 @@ test('researcher chips resolve the same from the browser record', () => {
     findResearchersForPublication(cachedPublication, researchers, provenance)
   )
 })
+
+test('findResearchersForPublication preserves researcher array order and supports repeated cached lookups', () => {
+  const researchers = [
+    { _id: 'r1', name: 'Amit Garg' },
+    { _id: 'r2', name: 'Arsh Jain' },
+    { _id: 'r3', name: 'William Clark' },
+  ]
+  const pubA = { doi: '10.1000/a', authors: ['Clark W', 'Garg AX'] }
+  const pubB = { doi: '10.1000/b', authors: ['Jain AK'] }
+  const pubC = { doi: '10.1000/c', authors: ['Unknown Author'] }
+  const provenance = {
+    'doi:10.1000/a': ['r3', 'r1', 'r3', 'missing-id'],
+    'doi:10.1000/b': ['r2'],
+  }
+
+  assert.deepEqual(
+    findResearchersForPublication(pubA, researchers, provenance).map((r) => r._id),
+    ['r1', 'r3']
+  )
+  assert.deepEqual(
+    findResearchersForPublication(pubB, researchers, provenance).map((r) => r._id),
+    ['r2']
+  )
+  assert.deepEqual(findResearchersForPublication(pubC, researchers, provenance), [])
+  // Author-name fallback when provenance is missing
+  assert.deepEqual(
+    findResearchersForPublication({ doi: '10.1000/fallback', authors: ['Garg AX'] }, researchers, {}).map((r) => r._id),
+    ['r1']
+  )
+})

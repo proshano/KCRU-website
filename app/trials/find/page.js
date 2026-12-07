@@ -7,8 +7,8 @@ import { isTrialMatchingAssistantEnabled } from '@/lib/trialMatchingSettings'
 export const revalidate = 1800
 
 export async function generateMetadata() {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
+  const settings = settingsRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = 'Trial Matching Assistant'
   const description = normalizeDescription(
@@ -42,12 +42,12 @@ export async function generateMetadata() {
 
 export default async function TrialMatchingAssistantPage() {
   const [settingsRaw, studiesRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.trialMatchingStudies),
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settings = settingsRaw || {}
   const isTrialMatchingEnabled = isTrialMatchingAssistantEnabled(settings)
-  const studies = Array.isArray(studiesRaw) ? JSON.parse(JSON.stringify(studiesRaw)) : []
+  const studies = Array.isArray(studiesRaw) ? studiesRaw : []
   const studyCount = studies.length
 
   return (

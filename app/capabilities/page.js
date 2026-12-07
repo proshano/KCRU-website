@@ -5,12 +5,12 @@ export const revalidate = 3600
 
 export async function generateMetadata() {
   const [settingsRaw, capabilitiesRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.capabilities)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const data = JSON.parse(JSON.stringify(capabilitiesRaw || {}))
+  const settings = settingsRaw || {}
+  const data = capabilitiesRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = data.headline || 'Capabilities'
   const description = normalizeDescription(
@@ -39,9 +39,7 @@ export async function generateMetadata() {
 }
 
 export default async function CapabilitiesPage() {
-  const dataRaw = (await sanityFetch(queries.capabilities)) || {}
-  // Strip Sanity data to plain JSON to break any circular references
-  const data = JSON.parse(JSON.stringify(dataRaw))
+  const data = (await sanityFetch(queries.capabilities)) || {}
 
   const {
     headline = 'Capabilities for sponsors and partners',

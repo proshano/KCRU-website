@@ -9,14 +9,14 @@ export const revalidate = 1800
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const [settingsRaw, issueRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.researchDigestIssueBySlug, { slug }),
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settings = settingsRaw || {}
   if (!isResearchDigestPublicEnabled(settings)) {
     return { title: 'Research Digest', robots: { index: false, follow: false } }
   }
-  const issue = JSON.parse(JSON.stringify(issueRaw || {}))
+  const issue = issueRaw || {}
   if (!issue?._id) return {}
 
   const title = issue.title || `Kidney research digest - ${issue.date}`
@@ -38,12 +38,12 @@ export async function generateMetadata({ params }) {
 export default async function ResearchDigestIssuePage({ params }) {
   const { slug } = await params
   const [settingsRaw, issueRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.researchDigestIssueBySlug, { slug }),
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settings = settingsRaw || {}
   if (!isResearchDigestPublicEnabled(settings)) notFound()
-  const issue = JSON.parse(JSON.stringify(issueRaw || {}))
+  const issue = issueRaw || {}
   if (!issue?._id) notFound()
 
   const papers = Array.isArray(issue.papers) ? issue.papers : []

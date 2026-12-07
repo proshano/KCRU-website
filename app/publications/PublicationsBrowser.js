@@ -1,17 +1,33 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import AltmetricScript from '@/app/components/AltmetricScript'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { getShareButtons, shareIcons } from '@/lib/sharing'
 import { comparePublicationsByDisplayDate, findResearchersForPublication } from '@/lib/publicationUtils'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
-import { getPublicationAnchorId, getPublicationKey, revealLinkedPublication } from '@/lib/publicationIdentity'
+import {
+  findYearForPublicationHash,
+  getPublicationAnchorId,
+  getPublicationKey,
+  revealLinkedPublication,
+} from '@/lib/publicationIdentity'
 import { METHODOLOGICAL_FOCUS_TAGS, STUDY_DESIGN_TAGS, TOPIC_TAGS } from '@/lib/classificationTaxonomy'
 
 const DEFAULT_VISIBLE_TAGS = 5
 const METHODS_VISIBLE_TAGS = 4
+
+function groupPublicationsByYear(pubs) {
+  const grouped = {}
+  for (const pub of pubs) {
+    const year = String(pub.year || 'Unknown')
+    if (!grouped[year]) grouped[year] = []
+    grouped[year].push(pub)
+  }
+  return grouped
+}
 
 /**
  * Normalize a publication's tags to their canonical categories. The tag sets come from
@@ -54,49 +70,67 @@ export default function PublicationsBrowser({
   hideYearCounts = false,
 }) {
   const [activeFilter, setActiveFilter] = useState(null) // { type: 'topic' | 'studyDesign' | 'methodologicalFocus', value: string }
+  const [openYears, setOpenYears] = useState(() => new Set())
+  const [hasOpenedAnyYear, setHasOpenedAnyYear] = useState(false)
+  const [altmetricTrigger, setAltmetricTrigger] = useState(0)
   const [visibleCounts, setVisibleCounts] = useState({
     default: DEFAULT_VISIBLE_TAGS,
     methods: METHODS_VISIBLE_TAGS,
   })
+  const pendingScrollHashRef = useRef('')
 
   useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+
     const computeVisible = () => {
-      if (typeof window === 'undefined') return {
-        default: DEFAULT_VISIBLE_TAGS,
-        methods: METHODS_VISIBLE_TAGS,
-      }
       const w = window.innerWidth
       const defaultCount = w >= 1280 ? 5 : w >= 900 ? 4 : 2
       const methodsCount = w >= 1280 ? 4 : w >= 900 ? 3 : 2
       return { default: defaultCount, methods: methodsCount }
     }
-    setVisibleCounts(computeVisible())
-    const handle = () => setVisibleCounts(computeVisible())
-    window.addEventListener('resize', handle)
-    return () => window.removeEventListener('resize', handle)
+
+    const syncVisible = () => {
+      const next = computeVisible()
+      setVisibleCounts((prev) =>
+        prev.default === next.default && prev.methods === next.methods ? prev : next
+      )
+    }
+
+    syncVisible()
+
+    if (typeof window.matchMedia === 'function') {
+      const xlQuery = window.matchMedia('(min-width: 1280px)')
+      const lgQuery = window.matchMedia('(min-width: 900px)')
+      if (typeof xlQuery.addEventListener === 'function') {
+        xlQuery.addEventListener('change', syncVisible)
+        lgQuery.addEventListener('change', syncVisible)
+        return () => {
+          xlQuery.removeEventListener('change', syncVisible)
+          lgQuery.removeEventListener('change', syncVisible)
+        }
+      }
+    }
+
+    window.addEventListener('resize', syncVisible)
+    return () => window.removeEventListener('resize', syncVisible)
   }, [])
 
-  // Older Safari (including X's in-app browser on iPhone) leaves a closed year section shut when following a #paper-… link.
-  useEffect(() => {
-    const reveal = () => revealLinkedPublication(window.location.hash, document)
-    reveal()
-    window.addEventListener('hashchange', reveal)
-    return () => window.removeEventListener('hashchange', reveal)
-  }, [])
-
-  // Normalize tags to canonical categories (fixes LLM misclassifications)
-  // and filter out excluded publications (corrections, errata, etc.)
+  // Normalize tags to canonical categories (fixes LLM misclassifications),
+  // filter out excluded publications (corrections, errata, etc.), and sort once.
   const publications = useMemo(
     () => rawPublications
       .map(normalizePublicationTags)
-      .filter(pub => !isPublicationExcluded(pub)),
+      .filter(pub => !isPublicationExcluded(pub))
+      .sort(comparePublicationsByDisplayDate),
     [rawPublications]
   )
+
+  const allByYear = useMemo(() => groupPublicationsByYear(publications), [publications])
 
   // Aggregate tag stats from all publications
   const tagStats = useMemo(() => aggregateTagStats(publications), [publications])
 
-  // Filter publications based on active filter
+  // Filter publications based on active filter (preserves sorted order)
   const filteredPublications = useMemo(() => {
     if (!activeFilter) return publications
     return publications.filter((pub) => {
@@ -110,20 +144,82 @@ export default function PublicationsBrowser({
 
   // Build display from filtered publications
   const { byYear, years } = useMemo(() => {
-    const pubs = [...filteredPublications].sort(comparePublicationsByDisplayDate)
-
-    const byYear = pubs.reduce((acc, pub) => {
-      const year = pub.year || 'Unknown'
-      if (!acc[year]) acc[year] = []
-      acc[year].push(pub)
-      return acc
-    }, {})
-
+    const grouped = activeFilter ? groupPublicationsByYear(filteredPublications) : allByYear
     return {
-      byYear,
-      years: Object.keys(byYear).sort((a, b) => b - a),
+      byYear: grouped,
+      years: Object.keys(grouped).sort((a, b) => b - a),
     }
-  }, [filteredPublications])
+  }, [activeFilter, allByYear, filteredPublications])
+
+  const byYearRef = useRef(byYear)
+  useEffect(() => {
+    byYearRef.current = byYear
+  }, [byYear])
+
+  // Open the matching lazy year section (clearing any hiding filter if needed) and scroll to #paper-… links.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+
+    const revealFromHash = () => {
+      const hash = window.location.hash
+      if (!hash) return
+
+      if (revealLinkedPublication(hash, document)) {
+        pendingScrollHashRef.current = ''
+        return
+      }
+
+      const targetYear = findYearForPublicationHash(hash, allByYear)
+      if (!targetYear) return
+
+      pendingScrollHashRef.current = hash
+      if (!findYearForPublicationHash(hash, byYearRef.current)) {
+        setActiveFilter(null)
+      }
+      setOpenYears((prev) => {
+        if (prev.has(targetYear)) return prev
+        const next = new Set(prev)
+        next.add(targetYear)
+        return next
+      })
+      setHasOpenedAnyYear(true)
+      setAltmetricTrigger((n) => n + 1)
+    }
+
+    revealFromHash()
+    window.addEventListener('hashchange', revealFromHash)
+    return () => window.removeEventListener('hashchange', revealFromHash)
+  }, [allByYear])
+
+  useEffect(() => {
+    const pendingHash = pendingScrollHashRef.current
+    if (!pendingHash || typeof window === 'undefined') return undefined
+
+    const frameId = window.requestAnimationFrame(() => {
+      if (revealLinkedPublication(pendingHash, document)) {
+        pendingScrollHashRef.current = ''
+      }
+    })
+
+    return () => window.cancelAnimationFrame(frameId)
+  }, [openYears, activeFilter])
+
+  const handleYearToggle = (year, nextOpen) => {
+    setOpenYears((prev) => {
+      if (prev.has(year) === nextOpen) return prev
+      const next = new Set(prev)
+      if (nextOpen) {
+        next.add(year)
+      } else {
+        next.delete(year)
+      }
+      return next
+    })
+    if (nextOpen) {
+      setHasOpenedAnyYear(true)
+      setAltmetricTrigger((n) => n + 1)
+    }
+  }
 
   const handleTagClick = (type, value) => {
     if (activeFilter?.type === type && activeFilter?.value === value) {
@@ -131,12 +227,24 @@ export default function PublicationsBrowser({
     } else {
       setActiveFilter({ type, value })
     }
+    if (openYears.size > 0) {
+      setAltmetricTrigger((n) => n + 1)
+    }
   }
 
-  const clearFilter = () => setActiveFilter(null)
+  const clearFilter = () => {
+    setActiveFilter(null)
+    if (openYears.size > 0) {
+      setAltmetricTrigger((n) => n + 1)
+    }
+  }
 
   return (
     <div className="space-y-8">
+      {altmetricEnabled && hasOpenedAnyYear && (
+        <AltmetricScript triggerKey={altmetricTrigger} />
+      )}
+
       <ResearchProfile
         tagStats={tagStats}
         activeFilter={activeFilter}
@@ -168,6 +276,8 @@ export default function PublicationsBrowser({
       <YearSections
         years={years}
         byYear={byYear}
+        openYears={openYears}
+        onYearToggle={handleYearToggle}
         researchers={researchers}
         provenance={provenance}
         altmetricEnabled={altmetricEnabled}
@@ -308,7 +418,18 @@ function TagBar({ name, count, maxCount, total, isActive, onClick }) {
   )
 }
 
-function YearSections({ years, byYear, researchers, provenance, altmetricEnabled, onTagClick, activeFilter, hideYearCounts }) {
+function YearSections({
+  years,
+  byYear,
+  openYears,
+  onYearToggle,
+  researchers,
+  provenance,
+  altmetricEnabled,
+  onTagClick,
+  activeFilter,
+  hideYearCounts,
+}) {
   if (years.length === 0) {
     return (
       <p className="text-[#666] text-center py-8">No publications match the current filter.</p>
@@ -322,6 +443,8 @@ function YearSections({ years, byYear, researchers, provenance, altmetricEnabled
           key={year}
           year={year}
           pubs={byYear[year] || []}
+          isOpen={openYears.has(year)}
+          onToggle={onYearToggle}
           researchers={researchers}
           provenance={provenance}
           altmetricEnabled={altmetricEnabled}
@@ -335,10 +458,29 @@ function YearSections({ years, byYear, researchers, provenance, altmetricEnabled
   )
 }
 
-function YearBlock({ year, pubs, researchers, provenance, altmetricEnabled, onTagClick, activeFilter, isLatestYear, hideYearCounts }) {
+function YearBlock({
+  year,
+  pubs,
+  isOpen,
+  onToggle,
+  researchers,
+  provenance,
+  altmetricEnabled,
+  onTagClick,
+  activeFilter,
+  isLatestYear,
+  hideYearCounts,
+}) {
   return (
     <section className="border border-black/[0.06] bg-white">
-      <details className="group">
+      <details
+        className="group"
+        open={isOpen}
+        onToggle={(event) => {
+          const nextOpen = event.currentTarget.open
+          if (nextOpen !== isOpen) onToggle(year, nextOpen)
+        }}
+      >
         <summary className="flex w-full cursor-pointer list-none items-center justify-between text-left px-6 py-4 hover:bg-[#fafafa] transition-colors">
           <div className="flex items-center gap-4">
             <span className="text-2xl font-bold text-purple">{year}</span>
@@ -357,19 +499,21 @@ function YearBlock({ year, pubs, researchers, provenance, altmetricEnabled, onTa
             +
           </span>
         </summary>
-        <div className="border-t border-black/[0.06] divide-y divide-black/[0.06]">
-          {pubs.map((pub) => (
-            <PublicationItem
-              key={getPublicationKey(pub)}
-              pub={pub}
-              researchers={researchers}
-              provenance={provenance}
-              altmetricEnabled={altmetricEnabled}
-              onTagClick={onTagClick}
-              activeFilter={activeFilter}
-            />
-          ))}
-        </div>
+        {isOpen && (
+          <div className="border-t border-black/[0.06] divide-y divide-black/[0.06]">
+            {pubs.map((pub) => (
+              <PublicationItem
+                key={getPublicationKey(pub)}
+                pub={pub}
+                researchers={researchers}
+                provenance={provenance}
+                altmetricEnabled={altmetricEnabled}
+                onTagClick={onTagClick}
+                activeFilter={activeFilter}
+              />
+            ))}
+          </div>
+        )}
       </details>
     </section>
   )
@@ -447,6 +591,7 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
               <Link
                 key={r._id}
                 href={researcherSlug ? `/team/${researcherSlug}` : '#'}
+                prefetch={false}
                 className="inline-flex items-center gap-2 border border-black/[0.08] px-3 py-1.5 hover:border-purple transition-colors"
               >
                 <Avatar photoUrl={r.photoUrl} name={r.name} />

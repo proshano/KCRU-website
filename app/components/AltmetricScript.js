@@ -4,44 +4,40 @@ import Script from 'next/script'
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 
+export function initAltmetricBadges() {
+  if (typeof window !== 'undefined' && typeof window._altmetric_embed_init === 'function') {
+    window._altmetric_embed_init()
+  }
+}
+
 /**
- * Altmetric embed script loader with automatic reinitialization on route changes.
- * This ensures badges render correctly on client-side navigation in Next.js.
+ * Altmetric embed script loader with automatic reinitialization when newly mounted
+ * publication sections or route changes introduce badge placeholders.
  */
-export default function AltmetricScript() {
+export default function AltmetricScript({ triggerKey = 0 }) {
   const pathname = usePathname()
 
-  // Reinitialize Altmetric badges when the route changes
   useEffect(() => {
-    // Small delay to ensure DOM has updated with new badge elements
-    const timer = setTimeout(() => {
-      if (typeof window !== 'undefined' && window._altmetric_embed_init) {
-        window._altmetric_embed_init()
-      }
-    }, 100)
+    if (typeof window === 'undefined') return undefined
 
-    return () => clearTimeout(timer)
-  }, [pathname])
+    let timerId = null
+    const frameId = window.requestAnimationFrame(() => {
+      timerId = window.setTimeout(() => {
+        initAltmetricBadges()
+      }, 50)
+    })
+
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      if (timerId !== null) window.clearTimeout(timerId)
+    }
+  }, [pathname, triggerKey])
 
   return (
     <Script
       src="https://d1bxh8uas1mnw7.cloudfront.net/assets/embed.js"
       strategy="lazyOnload"
-      onLoad={() => {
-        // Initialize immediately after script loads
-        if (typeof window !== 'undefined' && window._altmetric_embed_init) {
-          window._altmetric_embed_init()
-        }
-      }}
+      onLoad={initAltmetricBadges}
     />
   )
 }
-
-
-
-
-
-
-
-
-

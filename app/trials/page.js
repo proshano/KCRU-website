@@ -10,12 +10,12 @@ export const revalidate = 1800
 
 export async function generateMetadata() {
   const [settingsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const settings = settingsRaw || {}
+  const content = pageContentRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = content.studiesTitle || 'Clinical Studies'
   const description = normalizeDescription(
@@ -50,7 +50,7 @@ export default async function TrialsPage() {
     sanityFetch(queries.trialSummaries),
     sanityFetch(queries.therapeuticAreas),
     sanityFetch(queries.pageContent),
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
   ])
 
   const getAvatarUrl = (photo) => avatarUrlFor(photo, 64)
@@ -58,8 +58,8 @@ export default async function TrialsPage() {
     buildTrialListItem(trial, { getAvatarUrl })
   )
   const areas = (Array.isArray(areasRaw) ? areasRaw : []).map(buildTrialAreaOption)
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const content = pageContentRaw || {}
+  const settings = settingsRaw || {}
   const isTrialMatchingEnabled = isTrialMatchingAssistantEnabled(settings)
 
   // Page content with fallbacks

@@ -32,13 +32,13 @@ export async function generateMetadata({ params }) {
 
   const [profileRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.researcherBySlug, { slug, slugLower, slugPattern }),
-    sanityFetch(queries.siteSettings)
+    sanityFetch(queries.publicSiteSettings)
   ])
 
   if (!profileRaw) return { title: 'Team Member Not Found' }
 
-  const profile = JSON.parse(JSON.stringify(profileRaw))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const profile = profileRaw
+  const settings = settingsRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = profile.name
   const description = normalizeDescription(
@@ -96,14 +96,13 @@ export default async function TeamMemberPage({ params }) {
   const [profileRaw, researchersRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.researcherBySlug, { slug, slugLower, slugPattern }),
     sanityFetch(queries.allResearchers),
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
   ])
   if (!profileRaw) return notFound()
 
-  // Strip Sanity data to plain JSON to break any circular references
-  const profile = JSON.parse(JSON.stringify(profileRaw))
-  const researchers = JSON.parse(JSON.stringify(researchersRaw || []))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const profile = profileRaw
+  const researchers = Array.isArray(researchersRaw) ? researchersRaw : []
+  const settings = settingsRaw || {}
   const altmetricEnabled = settings?.altmetric?.enabled === true
   const baseUrl = getSiteBaseUrl()
   const siteTitle = resolveSiteTitle(settings)
@@ -299,7 +298,7 @@ export default async function TeamMemberPage({ params }) {
         />
 
         <div>
-          <Link href="/team" className="arrow-link text-[13px]">
+          <Link href="/team" prefetch={false} className="arrow-link text-[13px]">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="rotate-180">
               <path d="M5 12h14M12 5l7 7-7 7"/>
             </svg>
@@ -438,7 +437,7 @@ function StudyItem({ study }) {
         <div className="flex-1 min-w-0">
           <h3 className="text-base font-semibold leading-snug">
             {hasDetailPage ? (
-              <Link href={`/trials/${slugValue}`} className="text-[#1a1a1a] hover:text-purple transition-colors">
+              <Link href={`/trials/${slugValue}`} prefetch={false} className="text-[#1a1a1a] hover:text-purple transition-colors">
                 {study.title}
               </Link>
             ) : (

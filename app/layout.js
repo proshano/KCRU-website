@@ -4,7 +4,6 @@ import { sanityFetch, queries } from '@/lib/sanity'
 import { buildOpenGraph, buildOpenGraphImage, buildTwitterMetadata, getMetadataBase, getSiteBaseUrl, normalizeDescription, resolveSiteDescription, resolveSiteTitle } from '@/lib/seo'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
-import AltmetricScript from './components/AltmetricScript'
 import JsonLd from './components/JsonLd'
 import TrialAssistantWidget from './components/TrialAssistantWidget'
 import './globals.css'
@@ -43,8 +42,8 @@ function collectTopicKeywords(settings) {
 }
 
 export async function generateMetadata() {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
+  const settings = settingsRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const siteDescription = normalizeDescription(resolveSiteDescription(settings))
   const keywords = collectTopicKeywords(settings)
@@ -82,10 +81,8 @@ const navLinks = [
 ]
 
 export default async function RootLayout({ children }) {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  // Strip Sanity data to plain JSON to break any circular references
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const altmetricEnabled = settings?.altmetric?.enabled === true
+  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
+  const settings = settingsRaw || {}
   const digestPublicEnabled = isResearchDigestPublicEnabled(settings)
   const trialMatchingEnabled = isTrialMatchingAssistantEnabled(settings)
   const siteTitle = resolveSiteTitle(settings)
@@ -150,7 +147,6 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en" className={plusJakartaSans.variable}>
       <body>
-        {altmetricEnabled && <AltmetricScript />}
         <JsonLd data={organizationSchema} />
         <JsonLd data={websiteSchema} />
         <div className="min-h-screen flex flex-col">

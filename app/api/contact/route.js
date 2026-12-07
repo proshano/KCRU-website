@@ -171,11 +171,11 @@ export async function POST(request) {
 
   const [routingRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.contactRouting),
-    sanityFetch(queries.siteSettings)
+    sanityFetch(queries.publicSiteSettings)
   ])
 
-  const routing = JSON.parse(JSON.stringify(routingRaw || {}))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const routing = routingRaw || {}
+  const settings = settingsRaw || {}
   const fallbackEmail = settings.contactEmail || process.env.CONTACT_FALLBACK_EMAIL || ''
 
   const routingOptions =

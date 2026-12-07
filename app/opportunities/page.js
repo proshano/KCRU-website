@@ -4,8 +4,8 @@ import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/li
 export const revalidate = 1800
 
 export async function generateMetadata() {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
+  const settings = settingsRaw || {}
   const title = 'Research Opportunities'
   const description = normalizeDescription(
     'Approved grants, conferences, awards, and research opportunities for kidney scientists.',
@@ -24,7 +24,7 @@ export async function generateMetadata() {
 export default async function OpportunitiesPage() {
   const today = new Date().toISOString().slice(0, 10)
   const opportunitiesRaw = await sanityFetch(queries.approvedResearchOpportunities, { today })
-  const opportunities = JSON.parse(JSON.stringify(opportunitiesRaw || []))
+  const opportunities = Array.isArray(opportunitiesRaw) ? opportunitiesRaw : []
 
   return (
     <main className="max-w-[1200px] mx-auto px-6 md:px-12 py-12 space-y-8">

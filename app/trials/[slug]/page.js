@@ -35,13 +35,13 @@ export async function generateMetadata({ params }) {
   const { slug } = await params
   const [trialRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.trialBySlug, { slug }),
-    sanityFetch(queries.siteSettings)
+    sanityFetch(queries.publicSiteSettings)
   ])
   
   if (!trialRaw) return { title: 'Study Not Found' }
 
-  const trial = JSON.parse(JSON.stringify(trialRaw))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const trial = trialRaw
+  const settings = settingsRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = trial.title
   const description = normalizeDescription(
@@ -100,7 +100,7 @@ export default async function TrialDetailPage({ params }) {
   
   if (!trialRaw) notFound()
   
-  const trial = JSON.parse(JSON.stringify(trialRaw))
+  const trial = trialRaw
   const config = statusConfig[trial.status] || statusConfig.recruiting
   const isRecruiting = trial.status === 'recruiting'
   const showStatusBanner = !isRecruiting
@@ -193,7 +193,7 @@ export default async function TrialDetailPage({ params }) {
       <JsonLd data={trialSchema} />
       {/* Breadcrumb */}
       <nav className="mb-8">
-        <Link href="/trials" className="text-sm text-gray-500 hover:text-purple transition">
+        <Link href="/trials" prefetch={false} className="text-sm text-gray-500 hover:text-purple transition">
           ← Back to all studies
         </Link>
       </nav>
@@ -400,7 +400,7 @@ function InvestigatorBadge({ investigator }) {
   )
 
   return href ? (
-    <Link href={href} className={`${cardClass} transition-colors hover:border-purple`}>
+    <Link href={href} prefetch={false} className={`${cardClass} transition-colors hover:border-purple`}>
       {content}
     </Link>
   ) : (

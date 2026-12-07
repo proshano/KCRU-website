@@ -163,11 +163,11 @@ function finalizeMarkdown(lines) {
 
 async function buildHomeMarkdown() {
   const [settingsRaw, contentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent)
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
+  const settings = settingsRaw || {}
+  const content = contentRaw || {}
   const baseUrl = getSiteBaseUrl()
   const siteTitle = resolveSiteTitle(settings)
   const descriptionSource = resolveSiteDescription(settings) || settings?.tagline || ''
@@ -209,8 +209,8 @@ async function buildTrialsIndexMarkdown() {
     sanityFetch(queries.seoTrials),
     sanityFetch(queries.pageContent)
   ])
-  const trials = JSON.parse(JSON.stringify(trialsRaw || []))
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
+  const trials = Array.isArray(trialsRaw) ? trialsRaw : []
+  const content = contentRaw || {}
   const baseUrl = getSiteBaseUrl()
 
   const title = normalizeTitle(content.studiesTitle, 'Clinical Studies')
@@ -252,7 +252,7 @@ async function buildTrialsIndexMarkdown() {
 async function buildTrialDetailMarkdown(slug) {
   const trialRaw = await sanityFetch(queries.trialBySlug, { slug })
   if (!trialRaw) return null
-  const trial = JSON.parse(JSON.stringify(trialRaw || {}))
+  const trial = trialRaw
   const baseUrl = getSiteBaseUrl()
   const status = STATUS_LABELS[trial.status] || trial.status || 'Status TBD'
   const summary = normalizeDescription(
@@ -321,8 +321,8 @@ async function buildTeamIndexMarkdown() {
     sanityFetch(queries.seoResearchers),
     sanityFetch(queries.pageContent)
   ])
-  const researchers = JSON.parse(JSON.stringify(researchersRaw || []))
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
+  const researchers = Array.isArray(researchersRaw) ? researchersRaw : []
+  const content = contentRaw || {}
   const baseUrl = getSiteBaseUrl()
 
   const title = normalizeTitle(content.teamTitle, 'Team')
@@ -370,7 +370,7 @@ async function buildTeamDetailMarkdown(slug) {
   const slugPattern = `^${slugLower}$`
   const profileRaw = await sanityFetch(queries.researcherBySlug, { slug, slugLower, slugPattern })
   if (!profileRaw) return null
-  const profile = JSON.parse(JSON.stringify(profileRaw || {}))
+  const profile = profileRaw
   const baseUrl = getSiteBaseUrl()
 
   const lines = []
@@ -423,8 +423,8 @@ async function buildNewsIndexMarkdown() {
     sanityFetch(queries.seoNewsPosts),
     sanityFetch(queries.pageContent)
   ])
-  const news = JSON.parse(JSON.stringify(newsRaw || []))
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
+  const news = Array.isArray(newsRaw) ? newsRaw : []
+  const content = contentRaw || {}
   const baseUrl = getSiteBaseUrl()
 
   const title = normalizeTitle(content.newsTitle, 'News')
@@ -462,7 +462,7 @@ async function buildNewsIndexMarkdown() {
 async function buildNewsDetailMarkdown(slug) {
   const postRaw = await sanityFetch(queries.newsPostBySlug, { slug })
   if (!postRaw) return null
-  const post = JSON.parse(JSON.stringify(postRaw || {}))
+  const post = postRaw
   const baseUrl = getSiteBaseUrl()
 
   const lines = []
@@ -506,10 +506,10 @@ async function buildNewsDetailMarkdown(slug) {
 async function buildPublicationsMarkdown() {
   const [contentRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.pageContent),
-    sanityFetch(queries.siteSettings)
+    sanityFetch(queries.publicSiteSettings)
   ])
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const content = contentRaw || {}
+  const settings = settingsRaw || {}
   const baseUrl = getSiteBaseUrl()
   const title = normalizeTitle(content.publicationsTitle, 'Publications')
   const description = content.publicationsDescription || 'Research publications from our investigators.'
@@ -566,13 +566,13 @@ async function buildPublicationsMarkdown() {
 
 async function buildContactMarkdown() {
   const [settingsRaw, locationsRaw, contentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.contactLocations),
     sanityFetch(queries.pageContent)
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const locationsData = JSON.parse(JSON.stringify(locationsRaw || {}))
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
+  const settings = settingsRaw || {}
+  const locationsData = locationsRaw || {}
+  const content = contentRaw || {}
 
   const title = normalizeTitle(content.contactTitle, 'Contact')
   const description = content.contactDescription || ''
@@ -612,8 +612,8 @@ async function buildTrainingMarkdown() {
     sanityFetch(queries.allOpportunities),
     sanityFetch(queries.pageContent)
   ])
-  const opportunities = JSON.parse(JSON.stringify(opportunitiesRaw || []))
-  const content = JSON.parse(JSON.stringify(contentRaw || {}))
+  const opportunities = Array.isArray(opportunitiesRaw) ? opportunitiesRaw : []
+  const content = contentRaw || {}
 
   const title = normalizeTitle(content.trainingTitle, 'Training opportunities')
   const description = content.trainingDescription || ''
@@ -654,7 +654,7 @@ async function buildTrainingMarkdown() {
 
 async function buildCapabilitiesMarkdown() {
   const dataRaw = await sanityFetch(queries.capabilities)
-  const data = JSON.parse(JSON.stringify(dataRaw || {}))
+  const data = dataRaw || {}
   const title = data.headline || 'Capabilities'
   const introduction = data.introduction || ''
 

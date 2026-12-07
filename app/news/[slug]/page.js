@@ -22,13 +22,13 @@ export async function generateMetadata({ params }) {
 
   const [postRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.newsPostBySlug, { slug }),
-    sanityFetch(queries.siteSettings)
+    sanityFetch(queries.publicSiteSettings)
   ])
 
   if (!postRaw) return { title: 'News Post Not Found' }
 
-  const post = JSON.parse(JSON.stringify(postRaw))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const post = postRaw
+  const settings = settingsRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = post.title
   const description = normalizeDescription(
@@ -117,12 +117,11 @@ export default async function NewsPostPage({ params }) {
 
   const [postRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.newsPostBySlug, { slug }),
-    sanityFetch(queries.siteSettings)
+    sanityFetch(queries.publicSiteSettings)
   ])
   if (!postRaw) return notFound()
-  // Strip Sanity data to plain JSON to break any circular references
-  const post = JSON.parse(JSON.stringify(postRaw))
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const post = postRaw
+  const settings = settingsRaw || {}
   const baseUrl = getSiteBaseUrl()
   const siteTitle = resolveSiteTitle(settings)
   const canonicalUrl = `${baseUrl}/news/${post.slug?.current || slug}`
@@ -166,7 +165,7 @@ export default async function NewsPostPage({ params }) {
     <main className="max-w-[900px] mx-auto px-6 md:px-12 py-12 space-y-8">
       <JsonLd data={articleSchema} />
       <div>
-        <Link href="/news" className="arrow-link text-[13px]">
+        <Link href="/news" prefetch={false} className="arrow-link text-[13px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="rotate-180">
             <path d="M5 12h14M12 5l7 7-7 7"/>
           </svg>
@@ -191,6 +190,7 @@ export default async function NewsPostPage({ params }) {
                 <span className="opacity-50">•</span>
                 <Link
                   href={post.author.slug?.current ? `/team/${post.author.slug.current}` : '#'}
+                  prefetch={false}
                   className="text-purple hover:underline"
                 >
                   {post.author.name}
@@ -255,6 +255,7 @@ export default async function NewsPostPage({ params }) {
                 {post.author.slug?.current && (
                   <Link
                     href={`/team/${post.author.slug.current}`}
+                    prefetch={false}
                     className="arrow-link text-[13px]"
                   >
                     View profile

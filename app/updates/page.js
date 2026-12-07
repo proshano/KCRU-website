@@ -9,8 +9,8 @@ import UpdatesSignupForm from './UpdatesSignupForm'
 export const revalidate = 3600
 
 export async function generateMetadata() {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
+  const settings = settingsRaw || {}
   const title = 'Subscribe for updates'
   const description = normalizeDescription(
     'Share your role, specialty, and interests so we can send relevant updates about active studies and publications.',
@@ -41,11 +41,11 @@ export async function generateMetadata() {
 export default async function UpdatesPage() {
   const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || ''
   const [settingsRaw, areas, sites] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     fetchTherapeuticAreas(),
     fetchSites(),
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settings = settingsRaw || {}
   const interestAreaOptions = areas.map((area) => ({
     value: area._id,
     title: area?.name || ''

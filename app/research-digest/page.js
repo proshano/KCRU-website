@@ -7,8 +7,8 @@ import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/li
 export const revalidate = 1800
 
 export async function generateMetadata() {
-  const settingsRaw = await sanityFetch(queries.siteSettings)
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
+  const settings = settingsRaw || {}
   if (!isResearchDigestPublicEnabled(settings)) {
     return { title: 'Research Digest', robots: { index: false, follow: false } }
   }
@@ -29,12 +29,12 @@ export async function generateMetadata() {
 
 export default async function ResearchDigestPage() {
   const [settingsRaw, issuesRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.researchDigestIssues),
   ])
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
+  const settings = settingsRaw || {}
   if (!isResearchDigestPublicEnabled(settings)) notFound()
-  const issues = JSON.parse(JSON.stringify(issuesRaw || []))
+  const issues = Array.isArray(issuesRaw) ? issuesRaw : []
 
   return (
     <main className="max-w-[1200px] mx-auto px-6 md:px-12 py-12 space-y-10">

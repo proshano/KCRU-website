@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  findYearForPublicationHash,
   getPublicationAnchorId,
   getPublicationKey,
   isPlaceholderPublicationText,
@@ -10,6 +11,7 @@ import {
   needsPublicationText,
   normalizeDoi,
   normalizePublicationProvenance,
+  parsePublicationAnchorHash,
   publicationAnchorFromKey,
   replacesPlaceholderText,
   revealLinkedPublication,
@@ -84,6 +86,32 @@ test('revealLinkedPublication does nothing without a paper anchor or a matching 
   assert.equal(missing.section.open, false)
   assert.equal(missing.paper.scrolled, 0)
   assert.equal(revealLinkedPublication('#paper-doi-10-1000-xyz', undefined), false)
+})
+
+test('parsePublicationAnchorHash decodes valid #paper- anchors and rejects other hashes', () => {
+  assert.equal(parsePublicationAnchorHash('#paper-doi-10-1000-xyz'), 'paper-doi-10-1000-xyz')
+  assert.equal(parsePublicationAnchorHash('#paper-doi-10-1000-x%79z'), 'paper-doi-10-1000-xyz')
+  assert.equal(parsePublicationAnchorHash('paper-pmid-12345'), 'paper-pmid-12345')
+  assert.equal(parsePublicationAnchorHash('#main-content'), '')
+  assert.equal(parsePublicationAnchorHash('#paper-%E0%A4%A'), '')
+  assert.equal(parsePublicationAnchorHash(''), '')
+  assert.equal(parsePublicationAnchorHash(undefined), '')
+})
+
+test('findYearForPublicationHash locates the year holding a linked publication', () => {
+  const byYear = {
+    2026: [{ doi: '10.1000/newest' }],
+    2024: [{ doi: '10.1000/xyz' }, { pmid: '555' }],
+    Unknown: [{ pmid: '777' }],
+  }
+
+  assert.equal(findYearForPublicationHash('#paper-doi-10-1000-xyz', byYear), '2024')
+  assert.equal(findYearForPublicationHash('#paper-doi-10-1000-x%79z', byYear), '2024')
+  assert.equal(findYearForPublicationHash('#paper-pmid-777', byYear), 'Unknown')
+  assert.equal(findYearForPublicationHash('#paper-doi-10-1000-missing', byYear), null)
+  assert.equal(findYearForPublicationHash('#main-content', byYear), null)
+  assert.equal(findYearForPublicationHash('#paper-%E0%A4%A', byYear), null)
+  assert.equal(findYearForPublicationHash('#paper-doi-10-1000-xyz', null), null)
 })
 
 test('discovery sources are deduplicated and ordered so comparisons are stable', () => {

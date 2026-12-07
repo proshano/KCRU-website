@@ -32,7 +32,7 @@ export default async function sitemap() {
 
   try {
     const [settings, researchers, trials, news] = await Promise.all([
-      sanityFetch(queries.siteSettings),
+      sanityFetch(queries.publicSiteSettings),
       sanityFetch(queries.sitemapResearchers),
       sanityFetch(queries.sitemapTrials),
       sanityFetch(queries.sitemapNews)

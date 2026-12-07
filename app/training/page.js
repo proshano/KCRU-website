@@ -5,12 +5,12 @@ export const revalidate = 3600 // 1 hour
 
 export async function generateMetadata() {
   const [settingsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const settings = settingsRaw || {}
+  const content = pageContentRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = content.trainingTitle || 'Training'
   const description = normalizeDescription(
@@ -43,9 +43,8 @@ export default async function TrainingPage() {
     sanityFetch(queries.openOpportunities),
     sanityFetch(queries.pageContent)
   ])
-  // Strip Sanity data to plain JSON to break any circular references
-  const opportunities = JSON.parse(JSON.stringify(opportunitiesRaw || []))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const opportunities = Array.isArray(opportunitiesRaw) ? opportunitiesRaw : []
+  const content = pageContentRaw || {}
 
   // Page content with fallbacks
   const eyebrow = content.trainingEyebrow || 'Join Our Team'

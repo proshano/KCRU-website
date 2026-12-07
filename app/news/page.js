@@ -7,12 +7,12 @@ export const revalidate = 3600 // 1 hour
 
 export async function generateMetadata() {
   const [settingsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.siteSettings),
+    sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent)
   ])
 
-  const settings = JSON.parse(JSON.stringify(settingsRaw || {}))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const settings = settingsRaw || {}
+  const content = pageContentRaw || {}
   const siteTitle = resolveSiteTitle(settings)
   const title = content.newsTitle || 'News'
   const description = normalizeDescription(
@@ -45,9 +45,8 @@ export default async function NewsPage() {
     sanityFetch(queries.allNews),
     sanityFetch(queries.pageContent)
   ])
-  // Strip Sanity data to plain JSON to break any circular references
-  const newsPosts = JSON.parse(JSON.stringify(newsPostsRaw || []))
-  const content = JSON.parse(JSON.stringify(pageContentRaw || {}))
+  const newsPosts = Array.isArray(newsPostsRaw) ? newsPostsRaw : []
+  const content = pageContentRaw || {}
 
   // Page content with fallbacks
   const eyebrow = content.newsEyebrow || 'Latest Updates'
@@ -102,6 +101,7 @@ export default async function NewsPage() {
                     <span className="opacity-50">•</span>
                     <Link
                       href={post.author.slug?.current ? `/team/${post.author.slug.current}` : '#'}
+                      prefetch={false}
                       className="text-purple hover:underline"
                     >
                       {post.author.name}
@@ -111,7 +111,7 @@ export default async function NewsPage() {
               </div>
               <h2 className="text-xl font-semibold text-[#1a1a1a] leading-snug">
                 {post.slug?.current ? (
-                  <Link href={`/news/${post.slug.current}`} className="hover:text-purple transition-colors">
+                  <Link href={`/news/${post.slug.current}`} prefetch={false} className="hover:text-purple transition-colors">
                     {post.title}
                   </Link>
                 ) : (
@@ -124,6 +124,7 @@ export default async function NewsPage() {
               {post.slug?.current && (
                 <Link
                   href={`/news/${post.slug.current}`}
+                  prefetch={false}
                   className="arrow-link text-[13px]"
                 >
                   Read more
