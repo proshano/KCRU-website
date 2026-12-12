@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
-import { avatarUrlFor, sanityFetch, queries, urlFor } from '@/lib/sanity'
+import { ACTIVE_STUDY_STATUSES, avatarUrlFor, sanityFetch, queries, urlFor } from '@/lib/sanity'
 import { getHomepagePublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { getProvenanceIds, getPublicationKey } from '@/lib/publicationIdentity'
 import { listTeamInvestigators, resolveStudyTeams } from '@/lib/studyTeams'
@@ -66,12 +66,7 @@ export default async function HomePage() {
   // Filter trials by status
   const recruitingTrials = trials.filter(t => t.status === 'recruiting')
   const featuredTrials = buildFeaturedTrials(recruitingTrials)
-  const activeTrials = trials.filter(t =>
-    t.status === 'recruiting' || 
-    t.status === 'coming_soon' || 
-    t.status === 'active_not_recruiting' ||
-    t.status === 'closed' // legacy status
-  )
+  const activeTrials = trials.filter(t => ACTIVE_STUDY_STATUSES.includes(t.status))
 
   const tagline = settings?.tagline?.trim() || 'Fighting kidney disease through research.'
   const taglineHighlight = settings?.taglineHighlight?.trim()

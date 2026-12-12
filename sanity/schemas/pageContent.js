@@ -179,7 +179,10 @@ const pageContent = {
     trainingField('trainingEyebrow', 'Small label above the title (optional)'),
     trainingField('trainingTitle', 'Page title'),
     trainingField('trainingDescription', 'Introduction and search description', 3),
-    trainingField('trainingOverview', 'About our research', 4),
+    {
+      ...trainingField('trainingOverview', 'About our research', 7),
+      description: 'Use {investigators}, {studies}, and {hospitals} for the current numbers of clinical investigators, active studies, and coordinating hospitals in London. You can also write this section without numbers.'
+    },
     trainingField('trainingTeamLabel', 'Team link text'),
     trainingField('trainingStudiesLabel', 'Studies link text'),
     trainingField('trainingLearningTitle', 'Training topics heading'),
