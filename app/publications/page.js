@@ -1,13 +1,11 @@
 import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
-import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publications'
+import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
-import { pickProvenanceForPublications, toPublicationBrowserRecord } from '@/lib/publicationUtils'
+import { pickProvenanceForPublications, buildPublicationBrowserRecords } from '@/lib/publicationUtils'
 import PublicationsBrowser from './PublicationsBrowser'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 
-// Keep the revalidate window short enough that a bad render cannot pin an
-// empty state for long. The /api/pubmed/revalidate endpoint is also called
-// by the scheduled refresh workflow to immediately surface new publications.
+// Scheduled and manual PubMed updates also invalidate this page and its year data.
 export const revalidate = 3600 // 1 hour
 
 export async function generateMetadata() {
@@ -50,10 +48,11 @@ export async function generateMetadata() {
 }
 
 export default async function PublicationsPage() {
-  const [settingsRaw, researchersRaw, pageContentRaw] = await Promise.all([
+  const [settingsRaw, researchersRaw, pageContentRaw, bundle] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
-    sanityFetch(queries.allResearchers),
-    sanityFetch(queries.pageContent)
+    sanityFetch(queries.researcherCards),
+    sanityFetch(queries.pageContent),
+    getCachedPublicationsDisplay(),
   ])
   const settings = settingsRaw || {}
   const altmetricEnabled = settings?.altmetric?.enabled === true
@@ -66,34 +65,8 @@ export default async function PublicationsPage() {
     photoUrl: avatarUrlFor(r.photo, 64),
   }))
 
-  // Strip researchers to plain objects to avoid circular references
-  const strippedResearchers = (researchers || []).map(r => ({
-    _id: r._id,
-    name: r.name,
-    pubmedQuery: r.pubmedQuery,
-    publicationAuthorName: r.publicationAuthorName,
-    publicationAuthorAliases: r.publicationAuthorAliases,
-    publicationExclusions: r.publicationExclusions,
-    orcid: r.orcid,
-  }))
-
-  let bundle = { publications: [], provenance: {}, byYear: {}, years: [], meta: {} }
-  try {
-    bundle = await getCachedPublicationsDisplay({
-      researchers: strippedResearchers,
-      maxPerResearcher: 1000
-    })
-  } catch (err) {
-    console.error('Failed to load cached publications', err)
-  }
-
-  const combinedPubs = bundle.publications || []
-  const provenance = bundle.provenance || {}
-
-  // Lay summaries are generated during cache refresh and stored with publications
-  // Filter out excluded publications (corrections, errata, etc.) for accurate counts
-  const publications = combinedPubs.filter(pub => !isPublicationExcluded(pub))
-  const meta = bundle.meta || {}
+  const { provenance, meta } = bundle
+  const publications = bundle.publications.filter(pub => !isPublicationExcluded(pub))
   const sinceYear = getPublicationsSinceYear()
 
   const formatGeneratedAt = (ts) => {
@@ -138,7 +111,7 @@ export default async function PublicationsPage() {
 
       {publications.length > 0 && (
         <PublicationsBrowser
-          publications={publications.map(toPublicationBrowserRecord)}
+          publications={buildPublicationBrowserRecords(publications)}
           researchers={researcherChips}
           provenance={pickProvenanceForPublications(publications, provenance)}
           altmetricEnabled={altmetricEnabled}

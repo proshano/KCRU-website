@@ -195,6 +195,18 @@ test('merges a DOI-only discovery into its later PubMed record', () => {
   assert.deepEqual(publication.sources.sort(), ['crossref', 'pubmed'])
 })
 
+test('keeps a projected abstract flag from either source without manufacturing flags on full records', () => {
+  const indexed = { source: 'pubmed', doi: '10.1000/x' }
+  const early = { source: 'crossref', doi: indexed.doi, hasGenuineAbstract: true }
+  const missing = { ...indexed, hasGenuineAbstract: false }
+  for (const rows of [[indexed, early], [missing, early], [early, missing]]) {
+    const [merged] = mergePublications(rows)
+    assert.equal(merged.hasGenuineAbstract, true)
+  }
+  const [full] = mergePublications([indexed, { ...indexed, abstract: 'Full text' }])
+  assert.equal('hasGenuineAbstract' in full, false)
+})
+
 test('replaces a longer article-body fallback when a true abstract becomes available', () => {
   const bodyText = 'Long publisher article body text. '.repeat(100)
   const trueAbstract = 'A shorter but authoritative indexed abstract describing the study findings. '.repeat(2)

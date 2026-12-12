@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { resolvePublicationClassificationSettings } from '@/lib/classificationSettings'
-import { revalidatePath } from 'next/cache'
+import { revalidateAfterPublicationWrite } from '@/lib/publicationRevalidation'
 import { sanityFetch, queries } from '@/lib/sanity'
 import { generateMissingSummaries } from '@/lib/publications'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
@@ -93,13 +93,7 @@ async function runSummarize({ isCron = false, maxSummaries = 5 } = {}) {
       },
     })
 
-    // Revalidate the publications page so fresh data appears
-    try {
-      revalidatePath('/publications')
-      revalidatePath('/team', 'layout') // Also revalidate team pages which show publications
-    } catch (revalErr) {
-      console.warn('[pubmed-summarize] Revalidation warning:', revalErr.message)
-    }
+    revalidateAfterPublicationWrite()
 
     return NextResponse.json({
       ok: true,

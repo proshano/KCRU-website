@@ -2,9 +2,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { avatarUrlFor, sanityFetch, queries, urlFor } from '@/lib/sanity'
-import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publications'
+import { getHomepagePublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { getProvenanceIds, getPublicationKey } from '@/lib/publicationIdentity'
-import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { listTeamInvestigators, resolveStudyTeams } from '@/lib/studyTeams'
 import FeaturedStudy from './components/FeaturedStudy'
 
@@ -37,10 +36,11 @@ function parseAssetDimensions(dimensions) {
 }
 
 export default async function HomePage() {
-  const [settingsRaw, trialsRaw = [], researchersRaw = []] = await Promise.all([
+  const [settingsRaw, trialsRaw = [], researchersRaw = [], { publications, provenance }] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
-    sanityFetch(queries.trialSummaries),
-    sanityFetch(queries.allResearchers),
+    sanityFetch(queries.homepageTrials),
+    sanityFetch(queries.researcherCards),
+    getHomepagePublicationsDisplay(),
   ])
 
   const settings = settingsRaw || {}
@@ -62,32 +62,6 @@ export default async function HomePage() {
 
   const clinicalInvestigators = normalizedResearchers.filter(r => r.category === 'clinical')
   const featuredResearchers = clinicalInvestigators.length > 0 ? clinicalInvestigators : normalizedResearchers
-
-  // Get publications for the ticker and cached stats - strip researchers to plain objects to avoid circular refs
-  let publications = []
-  let publicationsStats = { totalPublications: 0 }
-  let provenance = {}
-  try {
-    const strippedResearchers = (normalizedResearchers || []).map(r => ({
-      _id: r._id,
-      name: r.name,
-      pubmedQuery: r.pubmedQuery,
-      publicationAuthorName: r.publicationAuthorName,
-      publicationAuthorAliases: r.publicationAuthorAliases,
-      publicationExclusions: r.publicationExclusions,
-      orcid: r.orcid,
-    }))
-    const pubData = await getCachedPublicationsDisplay({
-      researchers: strippedResearchers,
-      maxPerResearcher: 1000
-    })
-    // Filter out excluded publications (corrections, errata, etc.) for accurate counts
-    publications = (pubData?.publications || []).filter(pub => !isPublicationExcluded(pub))
-    publicationsStats = { totalPublications: publications.length }
-    provenance = pubData?.provenance || {}
-  } catch (e) {
-    console.error('Failed to fetch publications:', e)
-  }
 
   // Filter trials by status
   const recruitingTrials = trials.filter(t => t.status === 'recruiting')
@@ -154,7 +128,7 @@ export default async function HomePage() {
       href: '/trials'
     },
     {
-      value: publicationsStats.totalPublications || publications.length,
+      value: publications.length,
       label: `Publications since ${publicationsSinceYear}`,
       href: '/publications'
     }
@@ -162,7 +136,7 @@ export default async function HomePage() {
 
   // Sort publications by year (most recent first), then by number of investigators (more first)
   const investigatorLookup = new Map((normalizedResearchers || []).map(r => [r._id, r.name]))
-  const sortedPubs = [...(publications || [])].sort((a, b) => {
+  const sortedPubs = [...publications].sort((a, b) => {
     const yearA = parseInt(a.year, 10) || 0
     const yearB = parseInt(b.year, 10) || 0
     if (yearB !== yearA) return yearB - yearA  // newest first

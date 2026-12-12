@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { resolvePublicationClassificationSettings } from '@/lib/classificationSettings'
-import { revalidatePath } from 'next/cache'
+import { revalidateAfterPublicationWrite } from '@/lib/publicationRevalidation'
 import { sanityFetch, queries } from '@/lib/sanity'
 import { refreshPubmedCache } from '@/lib/publications'
 import { readCache } from '@/lib/pubmedCache'
@@ -131,13 +131,7 @@ async function runRefresh({ isCron = false } = {}) {
       },
     })
 
-    // Revalidate the publications page so fresh data appears
-    try {
-      revalidatePath('/publications')
-      revalidatePath('/team', 'layout') // Also revalidate team pages which show publications
-    } catch (revalErr) {
-      console.warn('[pubmed] Revalidation warning:', revalErr.message)
-    }
+    revalidateAfterPublicationWrite()
 
     let seoRefresh = null
     if (isCron && SEO_REFRESH_ON_PUBMED_CRON) {

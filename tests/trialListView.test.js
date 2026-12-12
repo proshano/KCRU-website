@@ -52,6 +52,7 @@ test('buildTrialListItem projects lean browser fields and drops raw Sanity team/
   assert.equal(item.sponsor, 'London Health Research')
   assert.deepEqual(item.areaSlugs, ['glomerulonephritis'])
   assert.deepEqual(item.therapeuticLabels, ['Glomerulonephritis'])
+  assert.deepEqual(item.therapeuticAliases, ['GN'])
   assert.deepEqual(item.locations, ['Kidney Care Centre'])
   assert.deepEqual(item.investigators, [
     {
@@ -64,7 +65,7 @@ test('buildTrialListItem projects lean browser fields and drops raw Sanity team/
     },
   ])
 
-  for (const field of ['siteTeams', 'legacyTeam', 'recruitmentSites', 'ctGovData', 'therapeuticAreas', 'featured']) {
+  for (const field of ['siteTeams', 'legacyTeam', 'recruitmentSites', 'ctGovData', 'therapeuticAreas', 'featured', 'searchText']) {
     assert.equal(field in item, false, `${field} should not be serialized to /trials client`)
   }
   assert.equal('photo' in item.investigators[0], false, 'raw Sanity photo should not cross to the browser')
@@ -89,6 +90,37 @@ test('matchesTrialSearch matches across title, NCT, sponsor, investigator, sites
 
   assert.equal(matchesTrialSearch(item, ['dialysis']), false)
   assert.equal(matchesTrialSearch(item, []), true)
+})
+
+test('a serialized study matches all teams and area names, including abbreviations without a slug', () => {
+  const item = buildTrialListItem({
+    ...sampleTrial,
+    siteTeams: [
+      ...sampleTrial.siteTeams,
+      {
+        _key: 'team-uh',
+        site: { _id: 'site-uh', name: 'University Hospital' },
+        principalInvestigatorName: 'Jane Doe',
+      },
+    ],
+    therapeuticAreas: [
+      ...sampleTrial.therapeuticAreas,
+      { name: 'Pre-dialysis CKD', shortLabel: 'PDC' },
+    ],
+  })
+  const row = Object.freeze(JSON.parse(JSON.stringify(item)))
+  const query = 'Garg/Doe Victoria University glomerulonephritis Pre-Dialysis PDC'
+  assert.equal(matchesTrialSearch(row, normalizeTrialSearchText(query).split(' ')), true)
+  assert.equal(matchesTrialSearch(row, ['pdc', 'missing']), false)
+})
+
+test('a refreshed study with the same ID uses its new content for search', () => {
+  const original = buildTrialListItem(sampleTrial)
+  const updated = { ...original, laySummary: 'Investigating exercise.' }
+  assert.equal(matchesTrialSearch(original, ['oral']), true)
+  assert.equal(matchesTrialSearch(updated, ['exercise']), true)
+  assert.equal(matchesTrialSearch(updated, ['oral']), false)
+  assert.equal(matchesTrialSearch(original, ['oral']), true)
 })
 
 test('buildTrialAreaOption keeps only the filter pill fields and precomputes display label', () => {

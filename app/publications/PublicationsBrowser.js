@@ -1,13 +1,12 @@
 'use client'
 
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { memo, useCallback, useState, useMemo, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import AltmetricScript from '@/app/components/AltmetricScript'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { getShareButtons, shareIcons } from '@/lib/sharing'
-import { comparePublicationsByDisplayDate, findResearchersForPublication } from '@/lib/publicationUtils'
-import { isPublicationExcluded } from '@/lib/publicationExclusions'
+import { findResearchersForPublication } from '@/lib/publicationUtils'
 import {
   findYearForPublicationHash,
   getPublicationAnchorId,
@@ -18,6 +17,7 @@ import { METHODOLOGICAL_FOCUS_TAGS, STUDY_DESIGN_TAGS, TOPIC_TAGS } from '@/lib/
 
 const DEFAULT_VISIBLE_TAGS = 5
 const METHODS_VISIBLE_TAGS = 4
+const YEAR_DETAILS_TIMEOUT_MS = 10000
 
 function groupPublicationsByYear(pubs) {
   const grouped = {}
@@ -27,6 +27,38 @@ function groupPublicationsByYear(pubs) {
     grouped[year].push(pub)
   }
   return grouped
+}
+
+// Reuse each year's details across filters and close/reopen, including in-flight
+// requests. On slow connections, bound the wait before showing the link fallback.
+function useYearDetails(openYears, byYear) {
+  const [details, setDetails] = useState({})
+  const pending = useRef(new Set())
+
+  useEffect(() => {
+    for (const year of openYears) {
+      if (!byYear[year]?.[0]?.deferred || details[year] !== undefined || pending.current.has(year)) continue
+      pending.current.add(year)
+      const controller = new AbortController()
+      const timeout = window.setTimeout(() => controller.abort(), YEAR_DETAILS_TIMEOUT_MS)
+      fetch(`/api/publications/year/${year}`, { signal: controller.signal })
+        .then(response => {
+          if (!response.ok) throw new Error('Could not load publication details')
+          return response.json()
+        })
+        .then(data => setDetails(prev => ({ ...prev, [year]: data })))
+        .catch(() => setDetails(prev => ({ ...prev, [year]: null })))
+        .finally(() => {
+          window.clearTimeout(timeout)
+          pending.current.delete(year)
+        })
+    }
+  }, [openYears, byYear, details])
+
+  const retry = useCallback(year => {
+    setDetails(prev => ({ ...prev, [year]: undefined }))
+  }, [])
+  return { details, retry }
 }
 
 /**
@@ -72,7 +104,6 @@ export default function PublicationsBrowser({
   const [activeFilter, setActiveFilter] = useState(null) // { type: 'topic' | 'studyDesign' | 'methodologicalFocus', value: string }
   const [openYears, setOpenYears] = useState(() => new Set())
   const [hasOpenedAnyYear, setHasOpenedAnyYear] = useState(false)
-  const [altmetricTrigger, setAltmetricTrigger] = useState(0)
   const [visibleCounts, setVisibleCounts] = useState({
     default: DEFAULT_VISIBLE_TAGS,
     methods: METHODS_VISIBLE_TAGS,
@@ -115,17 +146,18 @@ export default function PublicationsBrowser({
     return () => window.removeEventListener('resize', syncVisible)
   }, [])
 
-  // Normalize tags to canonical categories (fixes LLM misclassifications),
-  // filter out excluded publications (corrections, errata, etc.), and sort once.
+  // The server already applied exclusions and sorted by display date.
   const publications = useMemo(
-    () => rawPublications
-      .map(normalizePublicationTags)
-      .filter(pub => !isPublicationExcluded(pub))
-      .sort(comparePublicationsByDisplayDate),
+    () => rawPublications.map(normalizePublicationTags),
     [rawPublications]
   )
 
   const allByYear = useMemo(() => groupPublicationsByYear(publications), [publications])
+  const { details, retry } = useYearDetails(openYears, allByYear)
+  const altmetricTrigger = useMemo(
+    () => ({ openYears, activeFilter, details }),
+    [openYears, activeFilter, details]
+  )
 
   // Aggregate tag stats from all publications
   const tagStats = useMemo(() => aggregateTagStats(publications), [publications])
@@ -162,12 +194,10 @@ export default function PublicationsBrowser({
 
     const revealFromHash = () => {
       const hash = window.location.hash
+      pendingScrollHashRef.current = ''
       if (!hash) return
 
-      if (revealLinkedPublication(hash, document)) {
-        pendingScrollHashRef.current = ''
-        return
-      }
+      if (revealLinkedPublication(hash, document)) return
 
       const targetYear = findYearForPublicationHash(hash, allByYear)
       if (!targetYear) return
@@ -183,7 +213,6 @@ export default function PublicationsBrowser({
         return next
       })
       setHasOpenedAnyYear(true)
-      setAltmetricTrigger((n) => n + 1)
     }
 
     revealFromHash()
@@ -196,15 +225,15 @@ export default function PublicationsBrowser({
     if (!pendingHash || typeof window === 'undefined') return undefined
 
     const frameId = window.requestAnimationFrame(() => {
-      if (revealLinkedPublication(pendingHash, document)) {
+      if (window.location.hash === pendingHash && revealLinkedPublication(pendingHash, document)) {
         pendingScrollHashRef.current = ''
       }
     })
 
     return () => window.cancelAnimationFrame(frameId)
-  }, [openYears, activeFilter])
+  }, [openYears, activeFilter, details])
 
-  const handleYearToggle = (year, nextOpen) => {
+  const handleYearToggle = useCallback((year, nextOpen) => {
     setOpenYears((prev) => {
       if (prev.has(year) === nextOpen) return prev
       const next = new Set(prev)
@@ -215,28 +244,15 @@ export default function PublicationsBrowser({
       }
       return next
     })
-    if (nextOpen) {
-      setHasOpenedAnyYear(true)
-      setAltmetricTrigger((n) => n + 1)
-    }
-  }
+    if (nextOpen) setHasOpenedAnyYear(true)
+  }, [])
 
-  const handleTagClick = (type, value) => {
-    if (activeFilter?.type === type && activeFilter?.value === value) {
-      setActiveFilter(null) // Toggle off
-    } else {
-      setActiveFilter({ type, value })
-    }
-    if (openYears.size > 0) {
-      setAltmetricTrigger((n) => n + 1)
-    }
-  }
+  const handleTagClick = useCallback((type, value) => {
+    setActiveFilter(prev => prev?.type === type && prev?.value === value ? null : { type, value })
+  }, [])
 
   const clearFilter = () => {
     setActiveFilter(null)
-    if (openYears.size > 0) {
-      setAltmetricTrigger((n) => n + 1)
-    }
   }
 
   return (
@@ -277,6 +293,8 @@ export default function PublicationsBrowser({
         years={years}
         byYear={byYear}
         openYears={openYears}
+        details={details}
+        onRetry={retry}
         onYearToggle={handleYearToggle}
         researchers={researchers}
         provenance={provenance}
@@ -422,6 +440,8 @@ function YearSections({
   years,
   byYear,
   openYears,
+  details,
+  onRetry,
   onYearToggle,
   researchers,
   provenance,
@@ -444,6 +464,8 @@ function YearSections({
           year={year}
           pubs={byYear[year] || []}
           isOpen={openYears.has(year)}
+          details={details[year]}
+          onRetry={onRetry}
           onToggle={onYearToggle}
           researchers={researchers}
           provenance={provenance}
@@ -458,10 +480,14 @@ function YearSections({
   )
 }
 
-function YearBlock({
+// An open year can contain hundreds of cards. Opening another one should
+// leave those cards alone while it loads.
+const YearBlock = memo(function YearBlock({
   year,
   pubs,
   isOpen,
+  details,
+  onRetry,
   onToggle,
   researchers,
   provenance,
@@ -471,6 +497,9 @@ function YearBlock({
   isLatestYear,
   hideYearCounts,
 }) {
+  const deferred = pubs[0]?.deferred
+  const loading = deferred && details === undefined
+  const incomplete = deferred && !loading && pubs.some(pub => !details?.[getPublicationKey(pub)])
   return (
     <section className="border border-black/[0.06] bg-white">
       <details
@@ -499,12 +528,21 @@ function YearBlock({
             +
           </span>
         </summary>
-        {isOpen && (
+        {isOpen && loading && <p role="status" className="px-6 pb-4 text-sm text-[#666]">Loading publications…</p>}
+        {isOpen && incomplete && (
+          <p role="status" className="px-6 pb-4 text-sm text-[#666]">
+            Some author lists and summaries couldn’t load. You can still open the papers below.{' '}
+            <button type="button" className="font-semibold text-purple underline" onClick={() => onRetry(year)}>
+              Try again
+            </button>
+          </p>
+        )}
+        {isOpen && !loading && (
           <div className="border-t border-black/[0.06] divide-y divide-black/[0.06]">
             {pubs.map((pub) => (
               <PublicationItem
                 key={getPublicationKey(pub)}
-                pub={pub}
+                pub={deferred ? { ...pub, ...details?.[getPublicationKey(pub)] } : pub}
                 researchers={researchers}
                 provenance={provenance}
                 altmetricEnabled={altmetricEnabled}
@@ -517,7 +555,7 @@ function YearBlock({
       </details>
     </section>
   )
-}
+})
 
 function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTagClick, activeFilter }) {
   const shareButtons = getShareButtons(pub).map((btn) => ({
@@ -533,7 +571,7 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
   return (
     <article
       id={getPublicationAnchorId(pub) || undefined}
-      className="p-6 space-y-3 bg-white border border-black/[0.05] shadow-sm rounded scroll-mt-24 target:ring-2 target:ring-purple"
+      className="p-6 space-y-3 bg-white border border-black/[0.05] shadow-sm rounded scroll-mt-36 md:scroll-mt-24 target:ring-2 target:ring-purple"
     >
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex-1 min-w-[240px] space-y-1">

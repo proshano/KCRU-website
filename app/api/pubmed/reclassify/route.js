@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { revalidatePath } from 'next/cache'
+import { revalidateAfterPublicationWrite } from '@/lib/publicationRevalidation'
 import { runPubmedReclassification } from '@/lib/pubmedReclassification'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 
@@ -28,14 +28,8 @@ export async function POST(request) {
     const body = await request.json()
     const result = await runPubmedReclassification(body || {})
 
-    try {
-      if (!result?.dryRun && Number(result?.count || 0) > 0) {
-        revalidatePath('/publications')
-        revalidatePath('/publications.md')
-        revalidatePath('/team', 'layout')
-      }
-    } catch (revalErr) {
-      console.warn('[pubmed] reclassify revalidation warning', revalErr)
+    if (!result?.dryRun && Number(result?.count || 0) > 0) {
+      revalidateAfterPublicationWrite()
     }
 
     return NextResponse.json({ ok: true, ...result }, { headers: CORS_HEADERS })

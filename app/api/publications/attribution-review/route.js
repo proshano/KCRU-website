@@ -10,7 +10,7 @@ import {
   fetchPublicationAttributionReviews,
   resolveApprovedAttributionSiteStatus,
 } from '@/lib/publicationAttributionReview'
-import { mergeWithClassifications } from '@/lib/publications'
+import { mergeWithClassifications } from '@/lib/publicationsDisplay'
 import { readCache } from '@/lib/pubmedCache'
 import { sanityFetch, writeClient } from '@/lib/sanity'
 import { sanitizeString } from '@/lib/studySubmissions'

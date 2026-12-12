@@ -3,16 +3,15 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { avatarUrlFor, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
-import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publications'
+import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { getProvenanceIds } from '@/lib/publicationIdentity'
-import { pickProvenanceForPublications, toPublicationBrowserRecord } from '@/lib/publicationUtils'
+import { pickProvenanceForPublications, buildPublicationBrowserRecords } from '@/lib/publicationUtils'
 import PublicationsBrowser from '@/app/publications/PublicationsBrowser'
 import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import JsonLd from '@/app/components/JsonLd'
 
-// Short revalidate window so a bad render can recover quickly. The scheduled
-// PubMed refresh also calls /api/pubmed/revalidate to bust team layout caches.
+// Scheduled and manual PubMed updates also invalidate researcher profiles.
 export const revalidate = 3600 // 1 hour
 
 // Every profile is prerendered at deploy time (each one reads the whole publication
@@ -95,7 +94,7 @@ export default async function TeamMemberPage({ params }) {
 
   const [profileRaw, researchersRaw, settingsRaw] = await Promise.all([
     sanityFetch(queries.researcherBySlug, { slug, slugLower, slugPattern }),
-    sanityFetch(queries.allResearchers),
+    sanityFetch(queries.researcherCards),
     sanityFetch(queries.publicSiteSettings),
   ])
   if (!profileRaw) return notFound()
@@ -142,43 +141,15 @@ export default async function TeamMemberPage({ params }) {
     personSchema.image = urlFor(profile.photo).width(400).height(400).fit('crop').url()
   }
 
-  // Extract only the fields needed for publications to avoid circular references
-  const strippedResearchers = (researchers || []).map(r => ({
-    _id: r._id,
-    name: r.name,
-    slug: r.slug,
-    pubmedQuery: r.pubmedQuery,
-    publicationAuthorName: r.publicationAuthorName,
-    publicationAuthorAliases: r.publicationAuthorAliases,
-    publicationExclusions: r.publicationExclusions,
-    orcid: r.orcid,
-  }))
   let publicationsBundle = null
   if (profile.pubmedQuery || profile.orcid) {
-    try {
-      const fullBundle = await getCachedPublicationsDisplay({
-        researchers: strippedResearchers,
-        maxPerResearcher: 1000
-      })
-      const researcherPubs = filterPublicationsForResearcher(fullBundle, profile._id, profile.name)
-      // Filter out excluded publications (corrections, errata, etc.)
-      const filteredPubs = researcherPubs.filter(pub => !isPublicationExcluded(pub))
-      const display = buildDisplayFromPublications(filteredPubs)
-      publicationsBundle = {
-        ...display,
-        // Only this researcher's papers are shown, so only their provenance entries travel.
-        provenance: pickProvenanceForPublications(display.publications, fullBundle?.provenance || {}),
-        meta: fullBundle?.meta || {},
-      }
-    } catch (err) {
-      console.error('Failed to load publications for researcher', profile.name, err)
-      publicationsBundle = {
-        publications: [],
-        byYear: {},
-        years: [],
-        provenance: {},
-        stats: { totalPublications: 0, yearsSpan: null }
-      }
+    const fullBundle = await getCachedPublicationsDisplay()
+    const papers = filterPublicationsForResearcher(fullBundle, profile._id, profile.name)
+    const publications = papers.filter(pub => !isPublicationExcluded(pub))
+    publicationsBundle = {
+      publications,
+      provenance: pickProvenanceForPublications(publications, fullBundle.provenance),
+      meta: fullBundle.meta,
     }
   }
 
@@ -343,7 +314,7 @@ function PublicationsSection({ publicationsBundle, hasQuery, researchers, altmet
 
       {total > 0 && (
         <PublicationsBrowser
-          publications={publications.map(toPublicationBrowserRecord)}
+          publications={buildPublicationBrowserRecords(publications)}
           researchers={researchers}
           provenance={provenance}
           altmetricEnabled={altmetricEnabled}
@@ -368,32 +339,6 @@ function filterPublicationsForResearcher(bundle, researcherId, researcherName) {
     const authors = (pub.authors || []).map(a => a.toLowerCase())
     return authors.some(a => a.includes(name) || a.includes(last))
   })
-}
-
-function buildDisplayFromPublications(publications = []) {
-  const pubs = [...publications].sort((a, b) => {
-    const yearDiff = (b.year || 0) - (a.year || 0)
-    if (yearDiff !== 0) return yearDiff
-    const pmidA = parseInt(a.pmid, 10)
-    const pmidB = parseInt(b.pmid, 10)
-    if (!Number.isNaN(pmidA) && !Number.isNaN(pmidB)) {
-      return pmidB - pmidA // higher pmid tends to be newer
-    }
-    return (a.title || '').localeCompare(b.title || '')
-  })
-
-  const byYear = pubs.reduce((acc, pub) => {
-    const year = pub.year || 'Unknown'
-    if (!acc[year]) acc[year] = []
-    acc[year].push(pub)
-    return acc
-  }, {})
-
-  return {
-    publications: pubs,
-    byYear,
-    years: Object.keys(byYear).sort((a, b) => b - a)
-  }
 }
 
 function StudiesSection({ studies }) {

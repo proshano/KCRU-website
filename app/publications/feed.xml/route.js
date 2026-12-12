@@ -1,4 +1,4 @@
-import { readCache } from '@/lib/pubmedCache'
+import { readDisplayCache } from '@/lib/pubmedCache'
 import { sanityFetch, queries } from '@/lib/sanity'
 import { getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import { buildPublicationFeedXml, selectFeedPublications } from '@/lib/publicationFeed'
@@ -10,10 +10,10 @@ export const revalidate = 3600
 
 export async function GET() {
   const [cache, settingsRaw, pageContentRaw, researchersRaw] = await Promise.all([
-    readCache(),
+    readDisplayCache(),
     sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.pageContent),
-    sanityFetch(queries.allResearchers),
+    sanityFetch(queries.researcherCards),
   ])
 
   const settings = settingsRaw || {}

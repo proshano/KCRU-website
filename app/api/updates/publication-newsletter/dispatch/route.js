@@ -4,9 +4,9 @@ import { sendEmail } from '@/lib/email'
 import { buildPublicationNewsletterEmail } from '@/lib/publicationNewsletterEmailTemplate'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 import { getZonedParts, isCronAuthorized, isTodayNthWeekday, isVercelCronRequest, normalizeNthWeekdaySchedule } from '@/lib/cronUtils'
-import { readCache } from '@/lib/pubmedCache'
+import { readDisplayCache } from '@/lib/pubmedCache'
 import { getPublicationDate } from '@/lib/publicationUtils'
-import { mergeWithClassifications } from '@/lib/publications'
+import { mergeWithClassifications } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { filterSubscribersByTestEmails, normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 import { DELIVERABLE_SUBSCRIBER_FILTER, PUBLISHED_SUBSCRIBER_FILTER, isSubscriberDeliverable } from '@/lib/updateSubscriberStatus'
@@ -263,7 +263,7 @@ async function runDispatch({ force = false, settingsPayload } = {}) {
 
   const [subscribersRaw, cache, researchersRaw] = await Promise.all([
     fetchSubscribers(),
-    readCache(),
+    readDisplayCache(),
     fetchResearchers(),
   ])
 

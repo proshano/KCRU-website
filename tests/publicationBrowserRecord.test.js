@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   PUBLICATION_BROWSER_FIELDS,
+  buildPublicationBrowserRecords,
   comparePublicationsByDisplayDate,
   findResearchersForPublication,
   pickProvenanceForPublications,
@@ -10,6 +11,7 @@ import {
 } from '../lib/publicationUtils.js'
 import { getPublicationAnchorId, getPublicationKey, getProvenanceIds } from '../lib/publicationIdentity.js'
 import { isPublicationExcluded } from '../lib/publicationExclusions.js'
+import { getPublicationYearDetails } from '../lib/publicationYearDetails.js'
 
 const cachedPublication = {
   publicationKey: 'doi:10.1000/abc',
@@ -50,10 +52,25 @@ test('toPublicationBrowserRecord keeps the rendered fields and drops server book
   for (const field of ['abstract', 'abstractContentType', 'abstractSource', 'publicationTypes', 'lastSeenAt', 'missingRuns', 'openAlexId', 'pubmedUrl', 'sources', 'attributionAuthors', '_key']) {
     assert.equal(field in record, false, `${field} should not reach the browser`)
   }
-  // Identity, anchor and ordering are unchanged by the projection.
+  // Identity and anchors survive without sending duplicate keys or sort dates.
   assert.equal(getPublicationKey(record), getPublicationKey(cachedPublication))
   assert.equal(getPublicationAnchorId(record), getPublicationAnchorId(cachedPublication))
-  assert.equal(comparePublicationsByDisplayDate(record, cachedPublication), 0)
+  for (const field of ['publicationKey', 'publishedAt', 'pubDate', 'month']) {
+    assert.equal(field in record, false)
+  }
+})
+
+test('the browser keeps server date order and links for papers without a DOI or PMID', () => {
+  const papers = [
+    { year: 2026, month: 1, title: 'A', publicationKey: 'openalex:W1' },
+    { year: 2026, pubDate: 'Jul 2', title: 'Z', openAlexId: 'W2' },
+    { year: 2026, month: 3, pmid: '123', publicationKey: 'pmid:123' },
+  ].sort(comparePublicationsByDisplayDate)
+  const records = buildPublicationBrowserRecords(papers)
+  assert.deepEqual(records.map(getPublicationKey), ['openalex:W2', 'pmid:123', 'openalex:W1'])
+  assert.deepEqual(records.map(getPublicationAnchorId), papers.map(getPublicationAnchorId))
+  assert.equal('publicationKey' in records[1], false)
+  assert.ok(records.every(record => !('month' in record) && !('pubDate' in record)))
 })
 
 test('toPublicationBrowserRecord omits null values and ignores a missing publication', () => {
@@ -125,4 +142,48 @@ test('findResearchersForPublication preserves researcher array order and support
     findResearchersForPublication({ doi: '10.1000/fallback', authors: ['Garg AX'] }, researchers, {}).map((r) => r._id),
     ['r1']
   )
+})
+
+test('defer only large older years, retaining keys, filters, outbound links and the original order', () => {
+  const papers = Array.from({ length: 21 }, (_, i) => ({
+    ...cachedPublication,
+    pmid: String(i),
+    doi: `10.1000/old-${i}`,
+    publicationKey: `doi:10.1000/old-${i}`,
+    year: i % 2 ? '2025' : 2025,
+  }))
+  const latest = papers.map((p, i) => ({ ...p, publicationKey: `pmid:9${i}`, doi: null, pmid: `9${i}`, year: 2026 }))
+  const profile = { ...cachedPublication, year: 2023 }
+  const source = [...latest, ...papers, profile]
+  const records = buildPublicationBrowserRecords(source)
+  assert.deepEqual(records.map(getPublicationKey), source.map(getPublicationKey))
+  assert.deepEqual(records.slice(0, latest.length), latest.map(toPublicationBrowserRecord))
+  assert.deepEqual(records.at(-1), toPublicationBrowserRecord(profile))
+  assert.deepEqual(buildPublicationBrowserRecords([cachedPublication, ...papers.slice(0, 20)]),
+    [cachedPublication, ...papers.slice(0, 20)].map(toPublicationBrowserRecord))
+
+  const details = getPublicationYearDetails(papers)
+  for (const [i, record] of records.slice(latest.length, -1).entries()) {
+    const { deferred, ...index } = record
+    assert.equal(deferred, true)
+    assert.equal('authors' in index, false)
+    assert.equal('laySummary' in index, false)
+    assert.equal(getPublicationAnchorId(index), getPublicationAnchorId(papers[i]))
+    assert.deepEqual({ ...index, ...details[getPublicationKey(index)] }, toPublicationBrowserRecord(papers[i]))
+  }
+  assert.deepEqual(buildPublicationBrowserRecords([]), [])
+})
+
+test('public year details include only author lists and lay summaries of visible papers', () => {
+  const details = getPublicationYearDetails([
+    cachedPublication,
+    { pmid: '5', title: 'A research letter', publicationTypes: ['Letter'] },
+    { pmid: '6', exclude: true, laySummary: 'Excluded by the editor' },
+    { pmid: '7', title: 'Correction: These data', exclude: false },
+    { pmid: '8', publicationTypes: ['Comment'], hasGenuineAbstract: false },
+  ])
+  assert.deepEqual(details, {
+    'doi:10.1000/abc': { authors: cachedPublication.authors, laySummary: cachedPublication.laySummary },
+    'pmid:5': { authors: [], laySummary: null },
+  })
 })

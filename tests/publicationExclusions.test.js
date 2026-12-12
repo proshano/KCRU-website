@@ -151,6 +151,15 @@ test('keeps comment pieces that carry a real abstract', () => {
   )
 })
 
+test('uses the projected abstract flag for comments without weakening explicit exclusions', () => {
+  const comment = { title: 'Considering the evidence', publicationTypes: ['Comment'] }
+  const projected = { ...comment, hasGenuineAbstract: true }
+  assert.equal(isPublicationExcluded(projected), false)
+  assert.equal(isPublicationExcluded({ ...comment, hasGenuineAbstract: false }), true)
+  assert.equal(isPublicationExcluded({ ...projected, exclude: true }), true)
+  assert.equal(isPublicationExcluded({ ...projected, title: "Authors' reply" }), true)
+})
+
 test('keeps research letters that PubMed types as Letter without Comment', () => {
   assert.equal(
     isPublicationExcluded({

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import fs from 'fs/promises'
+import { revalidateAfterPublicationWrite } from '@/lib/publicationRevalidation'
 import { writeClient } from '@/lib/sanity'
 import { getPublicationKey, toSanityPublicationKey, withPublicationKey } from '@/lib/publicationIdentity'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
@@ -131,6 +132,7 @@ export async function POST(request) {
     }
 
     await writeClient.createOrReplace(doc)
+    revalidateAfterPublicationWrite()
 
     return NextResponse.json({
       ok: true,

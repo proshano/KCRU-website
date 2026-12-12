@@ -74,7 +74,7 @@ export default function TrialsClient({ allTrials, areas }) {
     )
   }, [allTrials, selectedArea])
 
-  // Then filter by search query using server-precomputed normalized searchText
+  // Search only the selected area. Each row's search text is built once on first use.
   const trials = useMemo(() => {
     if (!searchQuery.trim()) return areaFilteredTrials
 

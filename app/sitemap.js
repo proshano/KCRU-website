@@ -28,45 +28,24 @@ function getStaticRoutes(settings = {}) {
 
 export default async function sitemap() {
   const baseUrl = getSiteBaseUrl()
-  const now = new Date()
+  // Let failed reads reject so ISR can retain the complete sitemap.
+  const [settings, researchers, trials, news] = await Promise.all([
+    sanityFetch(queries.publicSiteSettings),
+    sanityFetch(queries.sitemapResearchers),
+    sanityFetch(queries.sitemapTrials),
+    sanityFetch(queries.sitemapNews)
+  ])
 
-  try {
-    const [settings, researchers, trials, news] = await Promise.all([
-      sanityFetch(queries.publicSiteSettings),
-      sanityFetch(queries.sitemapResearchers),
-      sanityFetch(queries.sitemapTrials),
-      sanityFetch(queries.sitemapNews)
-    ])
-    const staticEntries = getStaticRoutes(settings).map((route) => ({
-      url: `${baseUrl}${route}`,
-      lastModified: now
-    }))
-
-    const teamEntries = (researchers || []).map((person) => ({
-      url: `${baseUrl}/team/${person.slug}`,
-      lastModified: person._updatedAt ? new Date(person._updatedAt) : now
-    }))
-
-    const trialEntries = (trials || []).map((trial) => ({
-      url: `${baseUrl}/trials/${trial.slug}`,
-      lastModified: trial._updatedAt ? new Date(trial._updatedAt) : now
-    }))
-
-    const newsEntries = (news || []).map((post) => ({
-      url: `${baseUrl}/news/${post.slug}`,
-      lastModified: post._updatedAt
-        ? new Date(post._updatedAt)
-        : post.publishedAt
-          ? new Date(post.publishedAt)
-          : now
-    }))
-
-    return [...staticEntries, ...teamEntries, ...trialEntries, ...newsEntries]
-  } catch (err) {
-    console.error('Failed to generate sitemap', err)
-    return getStaticRoutes().map((route) => ({
-      url: `${baseUrl}${route}`,
-      lastModified: now
-    }))
-  }
+  // Only report a modification date when the content has one. Regenerating
+  // the sitemap itself shouldn't mark every page as changed.
+  const entries = (section, rows) => (rows || []).map(row => ({
+    url: `${baseUrl}/${section}/${row.slug}`,
+    lastModified: row._updatedAt || row.publishedAt || undefined,
+  }))
+  return [
+    ...getStaticRoutes(settings).map(route => ({ url: `${baseUrl}${route}` })),
+    ...entries('team', researchers),
+    ...entries('trials', trials),
+    ...entries('news', news),
+  ]
 }
