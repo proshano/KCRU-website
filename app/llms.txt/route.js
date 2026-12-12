@@ -1,5 +1,6 @@
 import { sanityFetch, queries } from '@/lib/sanity'
 import { isResearchDigestPublicEnabled } from '@/lib/researchDigestPublic'
+import { trainingTitle } from '@/lib/trainingPage'
 import { getSiteBaseUrl, normalizeDescription, resolveSiteDescription, resolveSiteTitle } from '@/lib/seo'
 
 export const revalidate = 3600
@@ -49,7 +50,7 @@ export async function GET() {
     { label: asTitle(content.newsTitle, 'News'), path: '/news' },
     { label: 'Subscribe for updates', path: '/updates' },
     { label: asTitle(content.contactTitle, 'Contact'), path: '/contact' },
-    { label: asTitle(content.trainingTitle, 'Training opportunities'), path: '/training' },
+    { label: trainingTitle(content.trainingTitle), path: '/training' },
     { label: 'Capabilities (sponsors and partners)', path: '/capabilities' }
   ].filter((page) => !page.researchDigestOnly || isResearchDigestPublicEnabled(settings))
 

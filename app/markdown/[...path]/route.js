@@ -1,4 +1,5 @@
 import { sanityFetch, queries, urlFor } from '@/lib/sanity'
+import { resolveTrainingPage, trainingInquiryPath, trainingTitle } from '@/lib/trainingPage'
 import { getSiteBaseUrl, normalizeDescription, resolveSiteDescription, resolveSiteTitle } from '@/lib/seo'
 import {
   listTeamInvestigators,
@@ -191,7 +192,7 @@ async function buildHomeMarkdown() {
     { label: normalizeTitle(content.newsTitle, 'News'), path: '/news' },
     { label: 'Subscribe for updates', path: '/updates' },
     { label: normalizeTitle(content.contactTitle, 'Contact'), path: '/contact' },
-    { label: normalizeTitle(content.trainingTitle, 'Training opportunities'), path: '/training' },
+    { label: trainingTitle(content.trainingTitle), path: '/training' },
     { label: 'Capabilities (sponsors and partners)', path: '/capabilities' }
   ]
 
@@ -608,32 +609,32 @@ async function buildContactMarkdown() {
 }
 
 async function buildTrainingMarkdown() {
-  const [opportunitiesRaw, contentRaw] = await Promise.all([
-    sanityFetch(queries.allOpportunities),
-    sanityFetch(queries.pageContent)
+  const [opportunities, content] = await Promise.all([
+    sanityFetch(queries.openOpportunities),
+    sanityFetch(queries.trainingPage)
   ])
-  const opportunities = Array.isArray(opportunitiesRaw) ? opportunitiesRaw : []
-  const content = contentRaw || {}
+  const page = resolveTrainingPage(content)
+  const baseUrl = getSiteBaseUrl()
+  const lines = [`# ${page.trainingTitle}`, '']
+  addParagraphs(lines, page.trainingDescription)
+  addParagraphs(lines, page.trainingOverview)
+  lines.push(`- [${page.trainingTeamLabel}](${baseUrl}/team)`)
+  lines.push(`- [${page.trainingStudiesLabel}](${baseUrl}/trials)`, '')
 
-  const title = normalizeTitle(content.trainingTitle, 'Training opportunities')
-  const description = content.trainingDescription || ''
-  const openItems = opportunities.filter(item => ['open', 'ongoing'].includes(item.status))
-
-  const lines = []
-  lines.push(`# ${title}`)
-  lines.push('')
-  addParagraphs(lines, description)
-
-  lines.push('## Open Opportunities')
-  lines.push('')
-
-  if (!openItems.length) {
-    lines.push('No open or ongoing opportunities are listed at this time.')
-    lines.push('')
-    return finalizeMarkdown(lines)
+  lines.push(`## ${page.trainingLearningTitle}`, '')
+  addParagraphs(lines, page.trainingLearningIntro)
+  for (const topic of page.trainingTopics) {
+    lines.push(`### ${topic.title}`, '')
+    addParagraphs(lines, topic.description)
   }
 
-  openItems.forEach((role) => {
+  lines.push(`## ${page.trainingInquiryTitle}`, '')
+  addParagraphs(lines, page.trainingInquiryText)
+  lines.push(`[${page.trainingInquiryLabel}](${baseUrl}${trainingInquiryPath})`, '')
+
+  if (!opportunities?.length) return finalizeMarkdown(lines)
+  lines.push('## Open opportunities', '')
+  opportunities.forEach((role) => {
     lines.push(`### ${role.title}`)
     addKeyValue(lines, 'Status', role.status)
     addKeyValue(lines, 'Type', role.type)
@@ -707,15 +708,10 @@ async function buildUpdatesMarkdown() {
   return finalizeMarkdown(lines)
 }
 
-export async function GET(request, { params }) {
-  const url = request?.url ? new URL(request.url) : null
-  const pathname = url?.pathname || ''
-  const urlParts = pathname.split('/').filter(Boolean)
-  const urlSegments = urlParts[0] === 'markdown' ? urlParts.slice(1) : urlParts
-  const rawSegments = Array.isArray(params?.path)
-    ? params.path
-    : (typeof params?.path === 'string' ? [params.path] : [])
-  const sourceSegments = rawSegments.length ? rawSegments : urlSegments
+export async function GET(request) {
+  // Both the public .md rewrite and direct /markdown/ requests reach this handler.
+  const urlParts = new URL(request.url).pathname.split('/').filter(Boolean)
+  const sourceSegments = urlParts[0] === 'markdown' ? urlParts.slice(1) : urlParts
   const segments = sourceSegments.map((segment) => {
     if (typeof segment !== 'string') return ''
     const decoded = decodeURIComponent(segment)

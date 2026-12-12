@@ -63,6 +63,12 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 - Email delivery uses `lib/email.js` (Resend), optional reCAPTCHA, and PDF-only attachments (6MB max).
 - Keep error states and form fields straightforward for nontechnical users.
 
+## Research training
+
+- `/training` introduces the team's work and invites informal inquiries. Staff edit the copy, reorder topics and change link labels in **Page Content → Training Page**. Keep specific openings in separate `traineeOpportunity` records. The page and `/training.md` show the listings section only for open or ongoing records.
+- `queries.trainingPage` reads the full training copy. The shared `queries.pageContent` only needs its title for discovery links. `lib/trainingPage.js` supplies Studio initial values and resolves older placeholder content for HTML, metadata and Markdown. Redeploy Studio when changing the schema.
+- The inquiry button opens `/contact?reason=training`. Keep the `training` key in **Contact Routing & Emails** and edit its description and message prompt there. A PDF CV is optional.
+
 ## Studies and Site Teams
 
 - Studies are coordinated out of separate sites (Victoria Hospital, University Hospital and St. Joseph's Health Care), each with its own PIs, coordinators and startup fees. A study has one **team per coordinating site** in `trialSummary.siteTeams` (site reference, team `status`, PI reference or free-text name, `contact`, `acceptsReferrals`) and a separate `recruitmentSites` list of places where patients are enrolled (the hospitals, the Kidney Care Centre clinics and dialysis unit at Westmount, and the regional dialysis satellites in Chatham, Goderich, Hanover, Owen Sound, Sarnia, Stratford, Tillsonburg and Woodstock). Coordinating sites are `site` documents with `coordinatesStudies`; enrolment places have `recruitsPatients`. Every active `site` also appears in the subscriber "Location of practice" field (`buildSiteOptions` in `lib/sites.js`), satellites included. The app's queries list only sites whose `active` is true.

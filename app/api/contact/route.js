@@ -5,6 +5,7 @@ import { escapeHtml } from '@/lib/escapeHtml'
 import { getClientIp } from '@/lib/httpUtils'
 import { sanitizeString } from '@/lib/inputUtils'
 import { verifyRecaptcha } from '@/lib/recaptcha'
+import { trainingContactDefaults } from '@/lib/trainingPage'
 
 const MIN_FORM_TIME_MS = 800
 const MAX_MESSAGE_LENGTH = 2000
@@ -14,7 +15,7 @@ const CONTACT_SENDER_NAME =
 const DEFAULT_OPTIONS = [
   { key: 'referral', label: 'Healthcare provider making a research or clinical referral', showOceanLink: true },
   { key: 'industry', label: 'Industry interested in partnering on research', showOceanLink: false },
-  { key: 'training', label: 'Interested in research training opportunities', showOceanLink: false },
+  { key: 'training', label: trainingContactDefaults.label, showOceanLink: false },
   { key: 'donation', label: 'Interested in donating to support research', showOceanLink: false },
   { key: 'website-feedback', label: 'Website feedback', showOceanLink: false }
 ]

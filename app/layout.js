@@ -70,14 +70,20 @@ export async function generateMetadata() {
   }
 }
 
-const navLinks = [
-  { href: '/', label: 'Home' },
-  { href: '/trials', label: 'Studies' },
-  { href: '/team', label: 'Team' },
-  { href: '/publications', label: 'Publications' },
-  { href: '/research-digest', label: 'Digest', researchDigestOnly: true },
-  { href: '/updates', label: 'Subscribe' },
-  { href: '/contact', label: 'Contact' },
+// Keep two balanced rows on phones, including when the digest is enabled.
+const navRows = [
+  [
+    { href: '/', label: 'Home' },
+    { href: '/trials', label: 'Studies' },
+    { href: '/team', label: 'Team' },
+    { href: '/publications', label: 'Publications' },
+  ],
+  [
+    { href: '/training', label: 'Research training' },
+    { href: '/research-digest', label: 'Digest', researchDigestOnly: true },
+    { href: '/updates', label: 'Subscribe' },
+    { href: '/contact', label: 'Contact' },
+  ]
 ]
 
 export default async function RootLayout({ children }) {
@@ -154,21 +160,20 @@ export default async function RootLayout({ children }) {
           <div className="bg-purple h-10"></div>
 
           {/* Navigation */}
-          <nav className="sticky top-0 z-50 bg-background border-b border-black/[0.06] px-4 sm:px-6 md:px-12 py-5">
-            <div className="max-w-[1400px] mx-auto flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <nav className="sticky top-0 z-50 bg-background border-b border-black/[0.06] px-4 sm:px-6 md:px-12 pt-4 pb-1 sm:py-5">
+            <div className="max-w-[1400px] mx-auto flex flex-col gap-1 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
               <Link href="/" className="font-bold text-base tracking-tight text-[#444]">
                 {settings?.unitName || 'London Kidney Clinical Research'}
               </Link>
-              <div className="grid w-full grid-cols-3 gap-x-4 gap-y-3 text-sm font-medium text-[#444] sm:flex sm:w-auto sm:flex-wrap sm:gap-4 md:gap-9 md:text-base">
-                {navLinks.filter((link) => !link.researchDigestOnly || digestPublicEnabled).map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    prefetch={false}
-                    className="nav-link justify-self-start"
-                  >
-                    {link.label}
-                  </Link>
+              <div className="flex flex-col text-sm font-medium text-[#444] sm:flex-row sm:flex-wrap sm:gap-3 md:gap-4 md:text-base xl:gap-9">
+                {navRows.map(row => (
+                  <div key={row[0].href} className="flex justify-between gap-2 sm:contents">
+                    {row.filter(link => !link.researchDigestOnly || digestPublicEnabled).map(link => (
+                      <Link key={link.href} href={link.href} prefetch={false} className="nav-link flex min-h-11 items-center sm:min-h-0">
+                        {link.label}
+                      </Link>
+                    ))}
+                  </div>
                 ))}
               </div>
             </div>

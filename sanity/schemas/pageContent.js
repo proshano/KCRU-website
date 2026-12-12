@@ -1,3 +1,17 @@
+import { trainingDefaults } from '../../lib/trainingPage.js'
+
+function trainingField(name, title, rows) {
+  return {
+    name,
+    title,
+    type: rows ? 'text' : 'string',
+    ...(rows && { rows }),
+    group: 'training',
+    fieldset: 'trainingSet',
+    initialValue: trainingDefaults[name]
+  }
+}
+
 const pageContent = {
   name: 'pageContent',
   title: 'Page Content',
@@ -18,7 +32,7 @@ const pageContent = {
     { name: 'publicationsSet', title: 'Publications page (/publications)', options: { collapsible: true, collapsed: true } },
     { name: 'newsSet', title: 'News page (/news)', options: { collapsible: true, collapsed: true } },
     { name: 'contactSet', title: 'Contact page (/contact)', options: { collapsible: true, collapsed: true } },
-    { name: 'trainingSet', title: 'Training page (/training)', options: { collapsible: true, collapsed: true } },
+    { name: 'trainingSet', title: 'Research training (/training)', options: { collapsible: true, collapsed: false } },
   ],
   fields: [
     // Studies Page
@@ -162,32 +176,38 @@ const pageContent = {
     },
 
     // Training Page
+    trainingField('trainingEyebrow', 'Small label above the title (optional)'),
+    trainingField('trainingTitle', 'Page title'),
+    trainingField('trainingDescription', 'Introduction and search description', 3),
+    trainingField('trainingOverview', 'About our research', 4),
+    trainingField('trainingTeamLabel', 'Team link text'),
+    trainingField('trainingStudiesLabel', 'Studies link text'),
+    trainingField('trainingLearningTitle', 'Training topics heading'),
+    trainingField('trainingLearningIntro', 'Introduction to the topics', 4),
     {
-      name: 'trainingEyebrow',
-      title: 'Eyebrow Text',
-      type: 'string',
+      name: 'trainingTopics',
+      title: 'Training topics',
+      description: 'Add, edit or drag topics to change their order on the page.',
       group: 'training',
       fieldset: 'trainingSet',
-      description: 'Small label above the title on the Training page (/training).',
-      initialValue: 'Join Our Team'
+      type: 'array',
+      initialValue: trainingDefaults.trainingTopics,
+      of: [{
+        name: 'trainingTopic',
+        type: 'object',
+        title: 'Topic',
+        fields: [
+          { name: 'title', title: 'Heading', type: 'string', validation: Rule => Rule.required() },
+          { name: 'description', title: 'Description', type: 'text', rows: 3, validation: Rule => Rule.required() }
+        ],
+        preview: { select: { title: 'title', subtitle: 'description' } }
+      }]
     },
+    trainingField('trainingInquiryTitle', 'Inquiry heading'),
+    trainingField('trainingInquiryText', 'Inquiry instructions and availability', 6),
     {
-      name: 'trainingTitle',
-      title: 'Page Title',
-      type: 'string',
-      group: 'training',
-      fieldset: 'trainingSet',
-      initialValue: 'Opportunities'
-    },
-    {
-      name: 'trainingDescription',
-      title: 'Description',
-      type: 'text',
-      rows: 3,
-      group: 'training',
-      fieldset: 'trainingSet',
-      description: 'Subtext under the heading on the Training page (/training).',
-      initialValue: 'Open roles, how to apply, and highlights from past trainees.'
+      ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
+      description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'
     },
   ],
   preview: {

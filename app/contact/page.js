@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import ContactForm from './ContactForm'
 import { sanityFetch, queries } from '@/lib/sanity'
+import { trainingContactCopy, trainingContactDefaults } from '@/lib/trainingPage'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 
 export const revalidate = 3600
@@ -55,8 +56,7 @@ const DEFAULT_OPTIONS = [
   },
   {
     key: 'training',
-    label: 'Interested in research training opportunities',
-    description: 'Fellowships, studentships, or research placements.',
+    ...trainingContactDefaults,
     showOceanLink: false
   },
   {
@@ -83,7 +83,8 @@ function buildPublicOptions(routing) {
       showOceanLink: Boolean(opt.showOceanLink),
       oceanUrl: opt.oceanUrl || '',
       messagePlaceholder: opt.messagePlaceholder || '',
-      successMessage: opt.successMessage || ''
+      successMessage: opt.successMessage || '',
+      ...(opt.key === 'training' && trainingContactCopy(opt))
     }))
     .filter((opt) => opt.key && opt.label)
 
@@ -113,8 +114,8 @@ export default async function ContactPage() {
   const locationsTitle = content.contactLocationsTitle || 'Locations'
 
   return (
-    <main className="max-w-[1400px] mx-auto px-6 md:px-12 py-12">
-      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+    <div className="max-w-[1400px] mx-auto px-6 md:px-12 py-12">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
           <div>
             <h1 className="text-4xl font-bold tracking-tight">{title}</h1>
@@ -152,7 +153,7 @@ export default async function ContactPage() {
                     </p>
                   )}
                   {loc.email && (
-                    <a className="text-purple font-semibold hover:underline" href={`mailto:${loc.email}`}>
+                      <a className="break-words text-purple font-semibold hover:underline" href={`mailto:${loc.email}`}>
                       {loc.email}
                     </a>
                   )}
@@ -178,6 +179,6 @@ export default async function ContactPage() {
           </section>
         </aside>
       </div>
-    </main>
+    </div>
   )
 }

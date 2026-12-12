@@ -1,83 +1,107 @@
+import Link from 'next/link'
 import { sanityFetch, queries } from '@/lib/sanity'
-import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
+import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/lib/seo'
+import { resolveTrainingPage, trainingInquiryPath } from '@/lib/trainingPage'
 
-export const revalidate = 3600 // 1 hour
+export const revalidate = 3600
 
 export async function generateMetadata() {
-  const [settingsRaw, pageContentRaw] = await Promise.all([
+  const [settings, content] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
-    sanityFetch(queries.pageContent)
+    sanityFetch(queries.trainingPage)
   ])
-
-  const settings = settingsRaw || {}
-  const content = pageContentRaw || {}
-  const siteTitle = resolveSiteTitle(settings)
-  const title = content.trainingTitle || 'Training'
-  const description = normalizeDescription(
-    content.trainingDescription || `Training opportunities at ${siteTitle}.`
-  )
+  const { trainingTitle: title, trainingDescription } = resolveTrainingPage(content)
+  const description = normalizeDescription(trainingDescription)
   const canonical = '/training'
 
   return {
     title,
     description,
-    alternates: {
-      canonical
-    },
-    openGraph: buildOpenGraph({
-      settings,
-      title,
-      description,
-      path: canonical
-    }),
-    twitter: buildTwitterMetadata({
-      settings,
-      title,
-      description
-    })
+    alternates: { canonical },
+    openGraph: buildOpenGraph({ settings, title, description, path: canonical }),
+    twitter: buildTwitterMetadata({ settings, title, description })
   }
 }
 
 export default async function TrainingPage() {
-  const [opportunitiesRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.openOpportunities),
-    sanityFetch(queries.pageContent)
+  const [content, opportunities] = await Promise.all([
+    sanityFetch(queries.trainingPage),
+    sanityFetch(queries.openOpportunities)
   ])
-  const opportunities = Array.isArray(opportunitiesRaw) ? opportunitiesRaw : []
-  const content = pageContentRaw || {}
-
-  // Page content with fallbacks
-  const eyebrow = content.trainingEyebrow || 'Join Our Team'
-  const title = content.trainingTitle || 'Opportunities'
-  const description = (content.trainingDescription || 'Open roles, how to apply, and highlights from past trainees.').trim()
+  const page = resolveTrainingPage(content)
 
   return (
-    <main className="max-w-[1400px] mx-auto px-6 md:px-12 py-12 space-y-8">
-      <header>
-        <h2 className="text-sm font-semibold text-[#888] uppercase tracking-[0.08em] mb-2">
-          {eyebrow}
-        </h2>
-        <h1 className="text-4xl font-bold tracking-tight">{title}</h1>
-        {description && (
-          <p className="text-[#666] mt-3">{description}</p>
-        )}
-      </header>
+    <div className="mx-auto max-w-[1320px] space-y-12 px-6 py-8 md:px-12 md:py-12">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.65fr_1fr] lg:gap-12 xl:gap-16">
+        <header>
+          {page.trainingEyebrow && (
+            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-[#666]">
+              {page.trainingEyebrow}
+            </p>
+          )}
+          <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">{page.trainingTitle}</h1>
+          <p className="mt-6 max-w-2xl whitespace-pre-line text-pretty text-lg leading-relaxed text-[#333] sm:text-xl sm:leading-relaxed">
+            {page.trainingDescription}
+          </p>
+          <p className="mt-4 max-w-2xl whitespace-pre-line leading-relaxed text-[#555]">{page.trainingOverview}</p>
+          <div className="mt-4 flex flex-wrap gap-x-8">
+            <ResearchLink href="/team">{page.trainingTeamLabel}</ResearchLink>
+            <ResearchLink href="/trials">{page.trainingStudiesLabel}</ResearchLink>
+          </div>
+        </header>
 
-      <section className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight">Open opportunities</h2>
-          <span className="text-sm text-[#666] font-medium">{opportunities?.length || 0} available</span>
-        </div>
-        {(!opportunities || opportunities.length === 0) && (
-          <p className="text-[#666]">No open or ongoing opportunities right now.</p>
-        )}
-        <div className="grid gap-5 md:grid-cols-2">
-          {opportunities?.map((role) => (
-            <OpportunityCard key={role._id} role={role} />
+        <section className="rounded-xl bg-purple/[0.055] p-6 sm:p-8">
+          <h2 className="text-balance text-2xl font-bold tracking-tight">{page.trainingInquiryTitle}</h2>
+          <p className="mt-4 whitespace-pre-line text-pretty leading-relaxed text-[#444]">{page.trainingInquiryText}</p>
+          <Link
+            href={trainingInquiryPath}
+            prefetch={false}
+            className="btn-primary mt-6 text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
+          >
+            {page.trainingInquiryLabel}
+          </Link>
+        </section>
+      </div>
+
+      <section>
+        <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">{page.trainingLearningTitle}</h2>
+        <p className="mt-4 max-w-3xl whitespace-pre-line text-pretty leading-relaxed text-[#444]">
+          {page.trainingLearningIntro}
+        </p>
+        <dl className="mt-8 divide-y divide-black/10 border-y border-black/10">
+          {page.trainingTopics.map(topic => (
+            <div key={topic._key} className="grid gap-2 py-6 md:grid-cols-[1fr_2fr] md:gap-8 lg:gap-12">
+              <dt className="text-balance text-lg font-semibold tracking-tight">{topic.title}</dt>
+              <dd className="max-w-3xl whitespace-pre-line text-pretty leading-relaxed text-[#555]">{topic.description}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </section>
-    </main>
+
+      {opportunities?.length > 0 && (
+        <section className="space-y-6">
+          <h2 className="text-2xl font-bold tracking-tight">Open opportunities</h2>
+          <div className="grid gap-5 md:grid-cols-2">
+            {opportunities.map(role => <OpportunityCard key={role._id} role={role} />)}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function ResearchLink({ href, children }) {
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="arrow-link min-h-11 focus-visible:outline-offset-4 focus-visible:outline-purple active:underline"
+    >
+      {children}
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M5 12h14M12 5l7 7-7 7" />
+      </svg>
+    </Link>
   )
 }
 
