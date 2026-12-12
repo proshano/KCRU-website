@@ -17,9 +17,12 @@ test('an existing listing page becomes a general research training page', () => 
 
   assert.equal(page.trainingTitle, 'Research training')
   assert.equal(page.trainingEyebrow, '')
+  assert.match(page.trainingDescription, /Physicians and medical trainees gain hands-on experience/)
+  assert.doesNotMatch(page.trainingDescription, /inquir/i)
   assert.match(page.trainingOverview, /medical director/)
   assert.match(page.trainingOverview, /central coordinating team/)
   assert.doesNotMatch(page.trainingOverview, /active studies|Canada and abroad|[{}]/)
+  assert.equal(page.trainingLearningIntro, '')
   assert.equal(page.trainingTopics.length, 5)
   assert.match(page.trainingInquiryText, /during or after specialty training/)
   assert.match(page.trainingInquiryText, /availability of supervisors/)
@@ -34,6 +37,7 @@ test('the public page uses Studio copy and topic order, including an intentional
     ...initialValues,
     trainingTitle: 'Kidney research training',
     trainingOverview: 'Learn how we run trials in London.',
+    trainingLearningIntro: 'Choose a topic that fits your clinical interests.',
     trainingInquiryLabel: 'Ask us a question',
     trainingTopics: [trainingDefaults.trainingTopics[3], trainingDefaults.trainingTopics[0]]
   }

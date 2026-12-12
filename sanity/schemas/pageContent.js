@@ -183,7 +183,7 @@ const pageContent = {
     trainingField('trainingTeamLabel', 'Team link text'),
     trainingField('trainingStudiesLabel', 'Studies link text'),
     trainingField('trainingLearningTitle', 'Training topics heading'),
-    trainingField('trainingLearningIntro', 'Introduction to the topics', 4),
+    trainingField('trainingLearningIntro', 'Introduction to the topics (optional)', 4),
     {
       name: 'trainingTopics',
       title: 'Training topics',

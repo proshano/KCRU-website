@@ -65,9 +65,11 @@ export default async function TrainingPage() {
 
       <section>
         <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">{page.trainingLearningTitle}</h2>
-        <p className="mt-4 max-w-3xl whitespace-pre-line text-pretty leading-relaxed text-[#444]">
-          {page.trainingLearningIntro}
-        </p>
+        {page.trainingLearningIntro && (
+          <p className="mt-4 max-w-3xl whitespace-pre-line text-pretty leading-relaxed text-[#444]">
+            {page.trainingLearningIntro}
+          </p>
+        )}
         <dl className="mt-8 divide-y divide-black/10 border-y border-black/10">
           {page.trainingTopics.map(topic => (
             <div key={topic._key} className="grid gap-2 py-6 md:grid-cols-[1fr_2fr] md:gap-8 lg:gap-12">
