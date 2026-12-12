@@ -55,11 +55,13 @@ export default async function TrainingPage() {
         </dl>
       )}
 
-      <section aria-labelledby="training-inquiry" className="max-w-4xl">
-        <div className="text-pretty leading-relaxed text-[#444]">
-          <h2 id="training-inquiry" className="inline font-semibold text-[#1a1a1a]">{page.trainingInquiryTitle}</h2>{' '}
-          <p className="inline whitespace-pre-line">{page.trainingInquiryText}</p>
-        </div>
+      <section aria-labelledby="training-inquiry" className="max-w-3xl pt-2 md:pt-3">
+        <h2 id="training-inquiry" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
+          {page.trainingInquiryTitle}
+        </h2>
+        <p className="mt-4 whitespace-pre-line text-pretty leading-relaxed text-[#444]">
+          {page.trainingInquiryText}
+        </p>
         <Link
           href={trainingInquiryPath}
           prefetch={false}
