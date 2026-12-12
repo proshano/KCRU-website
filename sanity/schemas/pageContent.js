@@ -179,15 +179,18 @@ const pageContent = {
     trainingField('trainingEyebrow', 'Small label above the title (optional)'),
     trainingField('trainingTitle', 'Page title'),
     trainingField('trainingDescription', 'Introduction and search description', 3),
-    trainingField('trainingOverview', 'About our research', 4),
-    trainingField('trainingTeamLabel', 'Team link text'),
-    trainingField('trainingStudiesLabel', 'Studies link text'),
+    trainingField('trainingInquiryTitle', 'Inquiry introduction (bold)'),
+    trainingField('trainingInquiryText', 'Inquiry instructions and availability', 6),
+    {
+      ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
+      description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'
+    },
     trainingField('trainingLearningTitle', 'Training topics heading'),
     trainingField('trainingLearningIntro', 'Introduction to the topics (optional)', 4),
     {
       name: 'trainingTopics',
       title: 'Training topics',
-      description: 'Add, edit or drag topics to change their order on the page.',
+      description: 'Start each description with an action verb. Drag topics to change their order on the page.',
       group: 'training',
       fieldset: 'trainingSet',
       type: 'array',
@@ -202,12 +205,6 @@ const pageContent = {
         ],
         preview: { select: { title: 'title', subtitle: 'description' } }
       }]
-    },
-    trainingField('trainingInquiryTitle', 'Inquiry heading'),
-    trainingField('trainingInquiryText', 'Inquiry instructions and availability', 6),
-    {
-      ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
-      description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'
     },
   ],
   preview: {

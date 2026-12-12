@@ -32,36 +32,28 @@ export default async function TrainingPage() {
 
   return (
     <div className="mx-auto max-w-[1320px] space-y-12 px-6 py-8 md:px-12 md:py-12">
-      <div className="grid items-start gap-8 lg:grid-cols-[1.65fr_1fr] lg:gap-12 xl:gap-16">
-        <header>
-          {page.trainingEyebrow && (
-            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-[#666]">
-              {page.trainingEyebrow}
-            </p>
-          )}
-          <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">{page.trainingTitle}</h1>
-          <p className="mt-6 max-w-2xl whitespace-pre-line text-pretty text-lg leading-relaxed text-[#333] sm:text-xl sm:leading-relaxed">
-            {page.trainingDescription}
+      <header className="max-w-4xl">
+        {page.trainingEyebrow && (
+          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-[#666]">
+            {page.trainingEyebrow}
           </p>
-          <p className="mt-4 max-w-2xl whitespace-pre-line leading-relaxed text-[#555]">{page.trainingOverview}</p>
-          <div className="mt-4 flex flex-wrap gap-x-8">
-            <ResearchLink href="/team">{page.trainingTeamLabel}</ResearchLink>
-            <ResearchLink href="/trials">{page.trainingStudiesLabel}</ResearchLink>
-          </div>
-        </header>
-
-        <section className="rounded-xl bg-purple/[0.055] p-6 sm:p-8">
-          <h2 className="text-balance text-2xl font-bold tracking-tight">{page.trainingInquiryTitle}</h2>
-          <p className="mt-4 whitespace-pre-line text-pretty leading-relaxed text-[#444]">{page.trainingInquiryText}</p>
-          <Link
-            href={trainingInquiryPath}
-            prefetch={false}
-            className="btn-primary mt-6 text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
-          >
-            {page.trainingInquiryLabel}
-          </Link>
-        </section>
-      </div>
+        )}
+        <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">{page.trainingTitle}</h1>
+        <p className="mt-6 whitespace-pre-line text-balance text-lg leading-relaxed text-[#333] sm:text-xl sm:leading-relaxed">
+          {page.trainingDescription}
+        </p>
+        <p className="mt-5 whitespace-pre-line text-pretty leading-relaxed text-[#444]">
+          <strong className="font-semibold text-[#1a1a1a]">{page.trainingInquiryTitle}</strong>{' '}
+          {page.trainingInquiryText}
+        </p>
+        <Link
+          href={trainingInquiryPath}
+          prefetch={false}
+          className="btn-primary mt-6 text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
+        >
+          {page.trainingInquiryLabel}
+        </Link>
+      </header>
 
       <section>
         <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">{page.trainingLearningTitle}</h2>
@@ -89,21 +81,6 @@ export default async function TrainingPage() {
         </section>
       )}
     </div>
-  )
-}
-
-function ResearchLink({ href, children }) {
-  return (
-    <Link
-      href={href}
-      prefetch={false}
-      className="arrow-link min-h-11 focus-visible:outline-offset-4 focus-visible:outline-purple active:underline"
-    >
-      {children}
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M5 12h14M12 5l7 7-7 7" />
-      </svg>
-    </Link>
   )
 }
 

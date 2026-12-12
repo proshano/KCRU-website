@@ -617,9 +617,8 @@ async function buildTrainingMarkdown() {
   const baseUrl = getSiteBaseUrl()
   const lines = [`# ${page.trainingTitle}`, '']
   addParagraphs(lines, page.trainingDescription)
-  addParagraphs(lines, page.trainingOverview)
-  lines.push(`- [${page.trainingTeamLabel}](${baseUrl}/team)`)
-  lines.push(`- [${page.trainingStudiesLabel}](${baseUrl}/trials)`, '')
+  addParagraphs(lines, `**${page.trainingInquiryTitle}** ${page.trainingInquiryText}`)
+  lines.push(`[${page.trainingInquiryLabel}](${baseUrl}${trainingInquiryPath})`, '')
 
   lines.push(`## ${page.trainingLearningTitle}`, '')
   addParagraphs(lines, page.trainingLearningIntro)
@@ -627,10 +626,6 @@ async function buildTrainingMarkdown() {
     lines.push(`### ${topic.title}`, '')
     addParagraphs(lines, topic.description)
   }
-
-  lines.push(`## ${page.trainingInquiryTitle}`, '')
-  addParagraphs(lines, page.trainingInquiryText)
-  lines.push(`[${page.trainingInquiryLabel}](${baseUrl}${trainingInquiryPath})`, '')
 
   if (!opportunities?.length) return finalizeMarkdown(lines)
   lines.push('## Open opportunities', '')
