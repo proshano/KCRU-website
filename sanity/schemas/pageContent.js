@@ -185,7 +185,7 @@ const pageContent = {
     {
       name: 'trainingTopics',
       title: 'Training topics',
-      description: 'Start each description with an action verb. Drag topics to change their order on the page.',
+      description: 'Start each heading and description with an action verb. Drag topics to change their order on the page.',
       group: 'training',
       fieldset: 'trainingSet',
       type: 'array',
