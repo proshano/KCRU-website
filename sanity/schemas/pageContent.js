@@ -177,16 +177,11 @@ const pageContent = {
 
     // Training Page
     trainingField('trainingEyebrow', 'Small label above the title (optional)'),
-    trainingField('trainingTitle', 'Page title'),
-    trainingField('trainingDescription', 'Introduction and search description', 3),
-    trainingField('trainingInquiryTitle', 'Inquiry introduction (bold)'),
-    trainingField('trainingInquiryText', 'Inquiry instructions and availability', 6),
     {
-      ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
-      description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'
+      ...trainingField('trainingTitle', 'Page title'),
+      description: 'The menu label stays “Research training” when you change the page title.'
     },
-    trainingField('trainingLearningTitle', 'Training topics heading'),
-    trainingField('trainingLearningIntro', 'Introduction to the topics (optional)', 4),
+    trainingField('trainingDescription', 'Introduction and search description', 3),
     {
       name: 'trainingTopics',
       title: 'Training topics',
@@ -205,6 +200,12 @@ const pageContent = {
         ],
         preview: { select: { title: 'title', subtitle: 'description' } }
       }]
+    },
+    trainingField('trainingInquiryTitle', 'Inquiry heading'),
+    trainingField('trainingInquiryText', 'Inquiry instructions and availability', 6),
+    {
+      ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
+      description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'
     },
   ],
   preview: {

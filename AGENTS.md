@@ -66,7 +66,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 
 ## Research training
 
-- `/training` introduces the team's work and invites informal inquiries. Staff edit the copy, reorder topics, and change the inquiry button label in **Page Content → Training Page**. Keep specific openings in separate `traineeOpportunity` records. The page and `/training.md` show the listings section only for open or ongoing records.
+- The **Research training** menu item opens `/training`. The page title and introduction lead directly into the topics, followed by the inquiry section. Staff edit the copy, reorder topics, and change the inquiry button label in **Page Content → Training Page**. Keep specific openings in separate `traineeOpportunity` records. The page and `/training.md` show the listings section only for open or ongoing records.
 - `queries.trainingPage` reads the full training copy. The shared `queries.pageContent` only needs its title for discovery links. `lib/trainingPage.js` supplies Studio initial values and resolves older placeholder content for HTML, metadata and Markdown. Redeploy Studio when changing the schema.
 - The inquiry button opens `/contact?reason=training`. Keep the `training` key in **Contact Routing & Emails** and edit its description and message prompt there. A PDF CV is optional.
 

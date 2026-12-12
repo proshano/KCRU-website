@@ -31,7 +31,7 @@ export default async function TrainingPage() {
   const page = resolveTrainingPage(content)
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-12 px-6 py-8 md:px-12 md:py-12">
+    <div className="mx-auto max-w-[1320px] space-y-8 px-6 py-8 md:space-y-10 md:px-12 md:py-12">
       <header className="max-w-4xl">
         {page.trainingEyebrow && (
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-[#666]">
@@ -42,27 +42,10 @@ export default async function TrainingPage() {
         <p className="mt-6 whitespace-pre-line text-balance text-lg leading-relaxed text-[#333] sm:text-xl sm:leading-relaxed">
           {page.trainingDescription}
         </p>
-        <p className="mt-5 whitespace-pre-line text-pretty leading-relaxed text-[#444]">
-          <strong className="font-semibold text-[#1a1a1a]">{page.trainingInquiryTitle}</strong>{' '}
-          {page.trainingInquiryText}
-        </p>
-        <Link
-          href={trainingInquiryPath}
-          prefetch={false}
-          className="btn-primary mt-6 text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
-        >
-          {page.trainingInquiryLabel}
-        </Link>
       </header>
 
-      <section>
-        <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">{page.trainingLearningTitle}</h2>
-        {page.trainingLearningIntro && (
-          <p className="mt-4 max-w-3xl whitespace-pre-line text-pretty leading-relaxed text-[#444]">
-            {page.trainingLearningIntro}
-          </p>
-        )}
-        <dl className="mt-8 divide-y divide-black/10 border-y border-black/10">
+      {page.trainingTopics.length > 0 && (
+        <dl className="divide-y divide-black/10 border-y border-black/10">
           {page.trainingTopics.map(topic => (
             <div key={topic._key} className="grid gap-2 py-6 md:grid-cols-[1fr_2fr] md:gap-8 lg:gap-12">
               <dt className="text-balance text-lg font-semibold tracking-tight">{topic.title}</dt>
@@ -70,6 +53,20 @@ export default async function TrainingPage() {
             </div>
           ))}
         </dl>
+      )}
+
+      <section aria-labelledby="training-inquiry" className="max-w-4xl">
+        <div className="text-pretty leading-relaxed text-[#444]">
+          <h2 id="training-inquiry" className="inline font-semibold text-[#1a1a1a]">{page.trainingInquiryTitle}</h2>{' '}
+          <p className="inline whitespace-pre-line">{page.trainingInquiryText}</p>
+        </div>
+        <Link
+          href={trainingInquiryPath}
+          prefetch={false}
+          className="btn-primary mt-6 text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
+        >
+          {page.trainingInquiryLabel}
+        </Link>
       </section>
 
       {opportunities?.length > 0 && (

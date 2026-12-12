@@ -617,15 +617,15 @@ async function buildTrainingMarkdown() {
   const baseUrl = getSiteBaseUrl()
   const lines = [`# ${page.trainingTitle}`, '']
   addParagraphs(lines, page.trainingDescription)
-  addParagraphs(lines, `**${page.trainingInquiryTitle}** ${page.trainingInquiryText}`)
-  lines.push(`[${page.trainingInquiryLabel}](${baseUrl}${trainingInquiryPath})`, '')
 
-  lines.push(`## ${page.trainingLearningTitle}`, '')
-  addParagraphs(lines, page.trainingLearningIntro)
   for (const topic of page.trainingTopics) {
-    lines.push(`### ${topic.title}`, '')
+    lines.push(`## ${topic.title}`, '')
     addParagraphs(lines, topic.description)
   }
+
+  lines.push(`## ${page.trainingInquiryTitle}`, '')
+  addParagraphs(lines, page.trainingInquiryText)
+  lines.push(`[${page.trainingInquiryLabel}](${baseUrl}${trainingInquiryPath})`, '')
 
   if (!opportunities?.length) return finalizeMarkdown(lines)
   lines.push('## Open opportunities', '')
