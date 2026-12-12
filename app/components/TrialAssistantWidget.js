@@ -5,9 +5,20 @@ import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 
 const loadTrialAssistantPanel = () => import('./TrialAssistantPanel')
-const TrialAssistantPanel = dynamic(loadTrialAssistantPanel, { ssr: false })
+const TrialAssistantPanel = dynamic(loadTrialAssistantPanel, {
+  ssr: false,
+  loading: () => (
+    <div role="status" className="fixed bottom-6 right-6 z-[60] rounded-full bg-purple px-6 py-4 text-sm font-semibold text-white shadow-xl">
+      Opening trial assistant…
+    </div>
+  ),
+})
 
-const AUTO_OPEN_PATHS = new Set([])
+const LAUNCHER_LABELS = {
+  searching: 'Finding studies…',
+  results: 'View possible studies',
+  started: 'Resume trial search',
+}
 const HIDDEN_PATH_PREFIXES = [
   '/admin',
   '/login',
@@ -68,21 +79,12 @@ function LauncherIcon({ className = 'h-6 w-6' }) {
 
 export default function TrialAssistantWidget() {
   const pathname = usePathname()
-  const shouldAutoOpenInitially = AUTO_OPEN_PATHS.has(pathname)
   const isHidden = shouldHideWidget(pathname)
   const launcherRef = useRef(null)
-  const [hasActivated, setHasActivated] = useState(shouldAutoOpenInitially)
-  const [isExpanded, setIsExpanded] = useState(shouldAutoOpenInitially)
-  const [hasAutoOpened, setHasAutoOpened] = useState(shouldAutoOpenInitially)
-  const [shouldFocusInput, setShouldFocusInput] = useState(false)
+  const [hasActivated, setHasActivated] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const [activity, setActivity] = useState('')
   const [launcherPulse, setLauncherPulse] = useState(false)
-
-  useEffect(() => {
-    if (hasAutoOpened || isHidden || !AUTO_OPEN_PATHS.has(pathname)) return
-    setHasActivated(true)
-    setIsExpanded(true)
-    setHasAutoOpened(true)
-  }, [hasAutoOpened, isHidden, pathname])
 
   useEffect(() => {
     if (isHidden || typeof window === 'undefined') return
@@ -91,13 +93,8 @@ export default function TrialAssistantWidget() {
     setLauncherPulse(true)
   }, [isHidden])
 
-  const handleInputFocused = useCallback(() => {
-    setShouldFocusInput(false)
-  }, [])
-
   const handleMinimize = useCallback(({ restoreFocus = true } = {}) => {
     setIsExpanded(false)
-    setShouldFocusInput(false)
     if (restoreFocus && typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
         launcherRef.current?.focus()
@@ -110,7 +107,6 @@ export default function TrialAssistantWidget() {
     setLauncherPulse(false)
     setHasActivated(true)
     setIsExpanded(true)
-    setShouldFocusInput(true)
   }
 
   function handleLauncherPulseEnd() {
@@ -131,6 +127,7 @@ export default function TrialAssistantWidget() {
             type="button"
             onClick={openAssistant}
             onPointerEnter={prewarmTrialAssistantPanel}
+            onPointerDown={prewarmTrialAssistantPanel}
             onFocus={prewarmTrialAssistantPanel}
             aria-haspopup="dialog"
             aria-expanded="false"
@@ -149,7 +146,7 @@ export default function TrialAssistantWidget() {
                 <LauncherIcon className="h-[1rem] w-[1rem] sm:h-[1.225rem] sm:w-[1.225rem]" />
               </span>
               <span className="min-w-0 whitespace-nowrap text-[0.9rem] font-semibold leading-none tracking-[-0.01em] sm:text-base sm:leading-snug sm:tracking-normal">
-                Find studies for your patients
+                {LAUNCHER_LABELS[activity] || 'Find studies for your patients'}
               </span>
             </span>
           </button>
@@ -159,8 +156,7 @@ export default function TrialAssistantWidget() {
         <TrialAssistantPanel
           isExpanded={isExpanded}
           isHidden={isHidden}
-          shouldFocusInput={shouldFocusInput}
-          onInputFocused={handleInputFocused}
+          onActivity={setActivity}
           onMinimize={handleMinimize}
         />
       ) : null}

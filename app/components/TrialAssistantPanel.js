@@ -1,829 +1,412 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 
-const INITIAL_ASSISTANT_MESSAGE =
-  "Start with the diagnosis and share the eGFR, or just say the patient is on dialysis. I'll narrow down the recruiting studies from there."
+import TrialAssistantResults, { StudyListLink } from './TrialAssistantResults'
+import useTrialAssistant from './useTrialAssistant'
+import useTrialDictation from './useTrialDictation'
 
 const MAX_INPUT_LENGTH = 600
-/** Each request gives up after this long, so a hung provider ends in an error rather than a spinner. */
-const REQUEST_TIMEOUT_MS = 90_000
-/**
- * The per-origin rate limit refuses two requests that land in the same 500 ms bucket. The ranking
- * request normally follows a chat turn of several seconds, but after a fast chat failure it keeps
- * clear of that bucket by waiting out the remainder of this gap.
- */
-const MIN_GAP_BEFORE_RANKING_MS = 600
-const CHAT_FALLBACK_REPLY = 'Share the diagnosis and the eGFR, or just say the patient is on dialysis.'
-const RESULTS_FALLBACK_REPLY = 'See the potential studies below. A coordinator would confirm final eligibility.'
-const NO_RESULTS_FALLBACK_REPLY = 'I could not shortlist any studies from that information alone.'
+const EXAMPLES = ['IgA nephropathy, eGFR 40, ACR 45', 'On peritoneal dialysis', 'CKD stage 4, eGFR 22, diabetes']
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple'
+const ACTION = `min-h-11 rounded-xl px-4 text-sm font-semibold transition active:scale-[0.98] ${FOCUS}`
+const PRIMARY = `${ACTION} bg-purple text-white hover:bg-purple/90`
+const SECONDARY = `${ACTION} border border-gray-200 bg-white text-purple hover:bg-purple/5`
+const HEADER_ACTION = 'inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl transition hover:bg-white/15 active:bg-white/20 focus-visible:outline-white'
 
-const PANEL_ID = 'trial-assistant-panel'
-const TITLE_ID = 'trial-assistant-title'
-const INPUT_ID = 'trial-assistant-input'
-const HELP_ID = 'trial-assistant-help'
-const ERROR_ID = 'trial-assistant-error'
-
-function buildTimeoutSignal(ms) {
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return AbortSignal.timeout(ms)
+function Icon({ name, className = 'h-5 w-5' }) {
+  const paths = {
+    minimize: 'M5 12h14',
+    reset: 'M3 4v6h6M3.5 10a9 9 0 1 1 1.2 7',
+    insert: 'M6 17V6h11M6 6l12 12',
+    send: 'M12 20V4M5 11l7-7 7 7',
+    edit: 'M14 5l5 5M4 20l5-1 12-12a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
+    mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
+    lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+    search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6M7 10h6m-3-3v6',
   }
-  return undefined
-}
-
-function waitForRateLimitGap(startedAt) {
-  const remaining = MIN_GAP_BEFORE_RANKING_MS - (Date.now() - startedAt)
-  if (remaining <= 0) return Promise.resolve()
-  return new Promise((resolve) => setTimeout(resolve, remaining))
-}
-
-/** Posts to an assistant route and returns its JSON body, turning every failure into a readable message. */
-async function postAssistantJson(path, payload) {
-  let response
-  try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: buildTimeoutSignal(REQUEST_TIMEOUT_MS),
-    })
-  } catch (err) {
-    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
-      throw new Error('The assistant took too long to respond. Please try again.')
-    }
-    throw new Error('Unable to reach the assistant right now. Check your connection and try again.')
-  }
-
-  // A timeout or error page from the host is HTML, not JSON; read it defensively.
-  let data = null
-  try {
-    data = await response.json()
-  } catch {
-    data = null
-  }
-  if (!response.ok || !data?.ok) {
-    throw new Error(
-      data?.error ||
-        (response.status === 429
-          ? 'Too many requests. Please wait a few minutes before trying again.'
-          : 'Unable to continue the chat right now.')
-    )
-  }
-  return data
-}
-
-function getSpeechRecognitionConstructor() {
-  if (typeof window === 'undefined') return null
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null
-}
-
-function createInitialMessages() {
-  return [{ role: 'assistant', content: INITIAL_ASSISTANT_MESSAGE }]
-}
-
-function readFloatingViewport() {
-  if (typeof window === 'undefined') {
-    return {
-      bottomOffset: 0,
-      viewportHeight: null,
-      isSmallScreen: false,
-    }
-  }
-
-  const visualViewport = window.visualViewport
-  const isSmallScreen = window.innerWidth < 640
-
-  if (!visualViewport) {
-    return {
-      bottomOffset: 0,
-      viewportHeight: window.innerHeight,
-      isSmallScreen,
-    }
-  }
-
-  const bottomOffset = Math.max(
-    0,
-    Math.round(window.innerHeight - (visualViewport.height + visualViewport.offsetTop))
-  )
-
-  return {
-    bottomOffset,
-    viewportHeight: Math.round(visualViewport.height),
-    isSmallScreen,
-  }
-}
-
-function decisionBadge(decision) {
-  if (decision === 'match') {
-    return {
-      label: 'Strongest match',
-      className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    }
-  }
-
-  if (decision === 'possible') {
-    return {
-      label: 'Possible match',
-      className: 'bg-sky-50 text-sky-800 border-sky-200',
-    }
-  }
-
-  if (decision === 'insufficient_info') {
-    return {
-      label: 'Needs more detail',
-      className: 'bg-amber-50 text-amber-800 border-amber-200',
-    }
-  }
-
-  return {
-    label: 'Unlikely fit',
-    className: 'bg-gray-50 text-gray-700 border-gray-200',
-  }
-}
-
-function statusLabel(status) {
-  if (status === 'recruiting') return 'Recruiting'
-  return 'Status unavailable'
-}
-
-function ResultReasonList({ title, reasons }) {
-  if (!Array.isArray(reasons) || reasons.length === 0) return null
-
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</p>
-      <div className="space-y-1 text-xs text-gray-700">
-        {reasons.slice(0, 2).map((reason) => (
-          <p key={reason}>{reason}</p>
-        ))}
-      </div>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d={paths[name]} />
+    </svg>
+  )
+}
+
+function Welcome({ onChoose, showExamples }) {
+  return (
+    <div className="px-2 pt-4">
+      <h3 className="text-2xl font-bold leading-tight tracking-tight text-gray-950">Find recruiting studies</h3>
+      <p className="mt-2 text-[15px] leading-relaxed text-gray-700">
+        Start with the kidney diagnosis and eGFR, or tell me which type of dialysis the patient receives.
+      </p>
+      {showExamples && (
+        <div className="mt-6 space-y-2">
+          <p className="pb-1 text-sm font-semibold text-gray-600">Choose an example to edit</p>
+          {EXAMPLES.map((text) => (
+            <button
+              key={text}
+              type="button"
+              onClick={() => onChoose(text)}
+              className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-purple/15 bg-purple/[0.03] px-4 py-2 text-left text-sm font-medium leading-relaxed text-purple transition hover:border-purple/40 hover:bg-purple/[0.06] active:bg-purple/10 ${FOCUS}`}
+            >
+              {text}<Icon name="insert" className="h-4 w-4 shrink-0" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
-export default function TrialAssistantPanel({
-  isExpanded,
-  isHidden,
-  shouldFocusInput,
-  onInputFocused,
-  onMinimize,
-}) {
-  const pathname = usePathname()
-  const inputRef = useRef(null)
-  const formRef = useRef(null)
-  const logRef = useRef(null)
-  const loadingMessageRef = useRef(null)
-  const latestAssistantMessageRef = useRef(null)
-  const resultsSectionRef = useRef(null)
-  const lastPathnameRef = useRef(pathname)
-  const autoScrollTargetRef = useRef(null)
-  const recognitionRef = useRef(null)
-  const voiceBaseRef = useRef('')
-  const voiceSessionFinalRef = useRef('')
-  // Bumped by every submit, retry and reset. A response whose request is no longer current
-  // (the person pressed Reset while it was in flight) is ignored instead of overwriting the
-  // next patient's conversation.
-  const requestSeqRef = useRef(0)
-  // The transcript and profile of a ranking that failed, so it can be retried without
-  // another chat turn.
-  const pendingRankingRef = useRef(null)
-
-  const [messages, setMessages] = useState(() => createInitialMessages())
-  const [input, setInput] = useState('')
-  const [profile, setProfile] = useState({})
-  const [results, setResults] = useState([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  // 'chat' while the conversation turn runs, 'ranking' while the studies are being ranked.
-  const [loadingStage, setLoadingStage] = useState('')
-  const [rankingRetryAvailable, setRankingRetryAvailable] = useState(false)
-  const [conversationComplete, setConversationComplete] = useState(false)
-  const [pendingFocus, setPendingFocus] = useState(false)
-  const [voiceSupported, setVoiceSupported] = useState(false)
-  const [voiceListening, setVoiceListening] = useState(false)
-  const [inputFocused, setInputFocused] = useState(false)
-  const [floatingViewport, setFloatingViewport] = useState(readFloatingViewport)
-
-  const visibleResults = results.filter((result) => result.decision !== 'unlikely')
-  const fallbackResults = visibleResults.length ? visibleResults : results
-  const chatLocked = conversationComplete && !loading
-
-  const stopVoiceRecognition = useCallback(() => {
-    try {
-      recognitionRef.current?.stop()
-    } catch {
-      /* ignore */
-    }
-    recognitionRef.current = null
-    setVoiceListening(false)
+function Progress({ stage, onStop }) {
+  const [showHint, setShowHint] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setShowHint(true), 4000)
+    return () => clearTimeout(timer)
   }, [])
 
-  const blurAssistantInput = useCallback(() => {
-    if (typeof window === 'undefined') return
-    inputRef.current?.blur()
-    const activeElement = document.activeElement
-    if (activeElement instanceof HTMLElement) {
-      activeElement.blur()
-    }
-  }, [])
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div role="status" className="min-w-0">
+        <p className="flex items-center gap-2 text-sm font-medium text-purple">
+          <span className="h-4 w-4 shrink-0 rounded-full border-2 border-purple/20 border-t-purple motion-safe:animate-spin" aria-hidden="true" />
+          {stage === 'ranking' ? 'Comparing recruiting studies…' : 'Reading your details…'}
+        </p>
+        {showHint && <p className="mt-1 text-xs text-gray-600">You can minimize this window while you wait.</p>}
+      </div>
+      <button type="button" onClick={onStop} className={SECONDARY}>Stop</button>
+    </div>
+  )
+}
 
-  useEffect(() => {
-    if (!isExpanded || isHidden || (!shouldFocusInput && !pendingFocus)) return
-    inputRef.current?.focus()
-    if (shouldFocusInput) onInputFocused?.()
-    if (pendingFocus) setPendingFocus(false)
-  }, [isExpanded, isHidden, onInputFocused, pendingFocus, shouldFocusInput])
-
-  useEffect(() => {
-    if (!isExpanded || isHidden) return
-    if (!autoScrollTargetRef.current) return
-    if (typeof window === 'undefined') return
-
-    const frame = window.requestAnimationFrame(() => {
-      const logNode = logRef.current
-      const target =
-        autoScrollTargetRef.current === 'loading'
-          ? loadingMessageRef.current
-          : autoScrollTargetRef.current === 'results'
-            ? resultsSectionRef.current || latestAssistantMessageRef.current
-            : latestAssistantMessageRef.current || loadingMessageRef.current
-
-      if (logNode && target) {
-        const targetTop = Math.max(0, target.offsetTop - logNode.offsetTop - 12)
-        const targetBottom = Math.max(0, target.offsetTop - logNode.offsetTop - logNode.clientHeight + target.clientHeight + 16)
-        const nextTop = autoScrollTargetRef.current === 'loading' ? targetBottom : targetTop
-        logNode.scrollTo({ top: nextTop, behavior: 'smooth' })
-      }
-
-      if (!loading) {
-        autoScrollTargetRef.current = null
-      }
+function EditDetails({ messages, onSave, onCancel }) {
+  const latest = messages.findLastIndex((message) => message.role === 'user')
+  const history = messages.slice(0, latest + 1)
+  function save(event) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const edited = history.map((message, index) => {
+      if (message.role !== 'user') return message
+      return { role: 'user', content: fields.get(String(index)).trim() }
     })
-
-    return () => window.cancelAnimationFrame(frame)
-  }, [isExpanded, isHidden, loading, messages, results])
-
-  useEffect(() => {
-    setVoiceSupported(!!getSpeechRecognitionConstructor())
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.stop()
-      } catch {
-        /* ignore */
-      }
-      recognitionRef.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    if (isExpanded && !isHidden) return
-    if (!recognitionRef.current) return
-    stopVoiceRecognition()
-  }, [isExpanded, isHidden, stopVoiceRecognition])
-
-  useEffect(() => {
-    const previousPathname = lastPathnameRef.current
-    lastPathnameRef.current = pathname
-
-    if (!previousPathname || previousPathname === pathname) return
-    if (!isExpanded || !floatingViewport.isSmallScreen) return
-
-    blurAssistantInput()
-    stopVoiceRecognition()
-    setPendingFocus(false)
-    setInputFocused(false)
-    onMinimize?.({ restoreFocus: false })
-  }, [blurAssistantInput, floatingViewport.isSmallScreen, isExpanded, onMinimize, pathname, stopVoiceRecognition])
-
-  useEffect(() => {
-    if (!isExpanded || isHidden || typeof window === 'undefined') return
-
-    const updateFloatingViewport = () => {
-      const next = readFloatingViewport()
-      setFloatingViewport((prev) =>
-        prev.bottomOffset === next.bottomOffset &&
-        prev.viewportHeight === next.viewportHeight &&
-        prev.isSmallScreen === next.isSmallScreen
-          ? prev
-          : next
-      )
-    }
-
-    updateFloatingViewport()
-
-    const visualViewport = window.visualViewport
-    visualViewport?.addEventListener('resize', updateFloatingViewport)
-    visualViewport?.addEventListener('scroll', updateFloatingViewport)
-    window.addEventListener('resize', updateFloatingViewport)
-
-    return () => {
-      visualViewport?.removeEventListener('resize', updateFloatingViewport)
-      visualViewport?.removeEventListener('scroll', updateFloatingViewport)
-      window.removeEventListener('resize', updateFloatingViewport)
-    }
-  }, [isExpanded, isHidden])
-
-  function toggleVoiceRecognition() {
-    const SpeechRecognition = getSpeechRecognitionConstructor()
-    if (!SpeechRecognition || loading || chatLocked) return
-
-    if (voiceListening) {
-      stopVoiceRecognition()
+    const blank = edited.findIndex((m) => !m.content)
+    if (blank !== -1) {
+      const field = event.currentTarget.elements.namedItem(String(blank))
+      field.setCustomValidity('Enter a detail or cancel the edit.')
+      field.reportValidity()
       return
     }
-
-    const recognition = new SpeechRecognition()
-    recognition.lang = 'en-CA'
-    recognition.interimResults = true
-    recognition.continuous = true
-    voiceBaseRef.current = input.trim()
-    voiceSessionFinalRef.current = ''
-    recognitionRef.current = recognition
-
-    recognition.onresult = (event) => {
-      let interim = ''
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const result = event.results[i]
-        const piece = result[0]?.transcript ?? ''
-        if (result.isFinal) {
-          voiceSessionFinalRef.current = `${voiceSessionFinalRef.current}${piece}`
-        } else {
-          interim += piece
-        }
-      }
-      const combined = `${voiceBaseRef.current} ${voiceSessionFinalRef.current} ${interim}`
-        .replace(/\s+/g, ' ')
-        .trim()
-      setInput(combined.slice(0, MAX_INPUT_LENGTH))
-    }
-
-    recognition.onerror = () => {
-      stopVoiceRecognition()
-    }
-
-    recognition.onend = () => {
-      recognitionRef.current = null
-      setVoiceListening(false)
-    }
-
-    try {
-      setVoiceListening(true)
-      recognition.start()
-    } catch {
-      setVoiceListening(false)
-    }
-  }
-
-  function minimizeAssistant() {
-    blurAssistantInput()
-    stopVoiceRecognition()
-    setPendingFocus(false)
-    setInputFocused(false)
-    onMinimize?.({ restoreFocus: true })
-  }
-
-  function beginRequest() {
-    requestSeqRef.current += 1
-    pendingRankingRef.current = null
-    setRankingRetryAvailable(false)
-    return requestSeqRef.current
-  }
-
-  function resetAssistant() {
-    blurAssistantInput()
-    stopVoiceRecognition()
-    beginRequest()
-    autoScrollTargetRef.current = 'response'
-    setMessages(createInitialMessages())
-    setInput('')
-    setProfile({})
-    setResults([])
-    setConversationComplete(false)
-    setError('')
-    setLoading(false)
-    setLoadingStage('')
-    setInputFocused(false)
-    setPendingFocus(true)
-  }
-
-  const isMobileSheet = floatingViewport.isSmallScreen
-  const floatingBottomBase = floatingViewport.isSmallScreen ? 16 : 24
-  const floatingDockStyle = isMobileSheet
-    ? {
-        bottom: `${floatingViewport.bottomOffset}px`,
-      }
-    : {
-        bottom: `calc(env(safe-area-inset-bottom) + ${floatingBottomBase + floatingViewport.bottomOffset}px)`,
-      }
-  const panelMaxHeight = floatingViewport.viewportHeight
-    ? `calc(${floatingViewport.viewportHeight}px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - ${floatingBottomBase + floatingViewport.bottomOffset + 16}px)`
-    : 'calc(100dvh - env(safe-area-inset-top) - max(1.25rem, env(safe-area-inset-bottom)) - 1rem)'
-  const mobileSheetHeight = floatingViewport.viewportHeight
-    ? `${Math.max(0, floatingViewport.viewportHeight - 8)}px`
-    : 'calc(100dvh - 0.5rem)'
-  const panelStyle = isMobileSheet
-    ? {
-        height: mobileSheetHeight,
-        maxHeight: mobileSheetHeight,
-      }
-    : {
-        height: 'min(78dvh, 42rem)',
-        maxHeight: panelMaxHeight,
-      }
-
-  function handleAssistantNavigation() {
-    if (!isMobileSheet) return
-    blurAssistantInput()
-    stopVoiceRecognition()
-    setPendingFocus(false)
-    setInputFocused(false)
-    onMinimize?.({ restoreFocus: false })
-  }
-
-  /** Second half of a results turn: posts the transcript and profile, then shows the studies. */
-  async function runRanking(transcript, nextProfile, seq) {
-    const ranked = await postAssistantJson('/api/trials/match/rank', {
-      messages: transcript,
-      profile: nextProfile,
-    })
-    if (requestSeqRef.current !== seq) return
-
-    const rankedResults = Array.isArray(ranked.results) ? ranked.results : []
-    const resultsMessage = {
-      role: 'assistant',
-      content: ranked.reply || (rankedResults.length ? RESULTS_FALLBACK_REPLY : NO_RESULTS_FALLBACK_REPLY),
-    }
-    autoScrollTargetRef.current = rankedResults.length > 0 ? 'results' : 'response'
-    setMessages([...transcript, resultsMessage])
-    setProfile(ranked.profile || nextProfile)
-    setResults(rankedResults)
-    setConversationComplete(Boolean(ranked.conversationComplete))
-  }
-
-  function finishRequest(seq) {
-    if (requestSeqRef.current !== seq) return
-    setLoading(false)
-    setLoadingStage('')
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    const trimmed = input.trim()
-    if (!trimmed || loading || chatLocked) return
-
-    if (isMobileSheet) {
-      blurAssistantInput()
-    }
-    stopVoiceRecognition()
-
-    const userMessage = { role: 'user', content: trimmed }
-    const nextMessages = [...messages, userMessage]
-    const seq = beginRequest()
-    const startedAt = Date.now()
-
-    autoScrollTargetRef.current = 'loading'
-    setMessages(nextMessages)
-    setInput('')
-    setError('')
-    setLoading(true)
-    setLoadingStage('chat')
-
-    let transcript = nextMessages
-    let nextProfile = profile
-    let stage = 'chat'
-    try {
-      const data = await postAssistantJson('/api/trials/match/chat', {
-        messages: nextMessages,
-        profile,
-      })
-      if (requestSeqRef.current !== seq) return
-
-      transcript = [...nextMessages, { role: 'assistant', content: data.reply || CHAT_FALLBACK_REPLY }]
-      nextProfile = data.profile || {}
-
-      if (!data.rankingPending) {
-        autoScrollTargetRef.current =
-          Array.isArray(data.results) && data.results.length > 0 ? 'results' : 'response'
-        setMessages(transcript)
-        setProfile(nextProfile)
-        setResults(Array.isArray(data.results) ? data.results : [])
-        setConversationComplete(Boolean(data.conversationComplete))
-        return
-      }
-
-      // The profile is ready for matching. Show the conversation turn's reply now and rank the
-      // studies in a second request, so the wait for the ranking is spent with the reply on
-      // screen rather than in silence.
-      autoScrollTargetRef.current = 'loading'
-      setMessages(transcript)
-      setProfile(nextProfile)
-      setResults([])
-      setLoadingStage('ranking')
-      stage = 'ranking'
-
-      await waitForRateLimitGap(startedAt)
-      if (requestSeqRef.current !== seq) return
-      await runRanking(transcript, nextProfile, seq)
-    } catch (err) {
-      if (requestSeqRef.current !== seq) return
-      if (stage === 'ranking') {
-        pendingRankingRef.current = { transcript, profile: nextProfile }
-        setRankingRetryAvailable(true)
-      }
-      setError(err.message || 'Unable to continue the chat right now.')
-    } finally {
-      finishRequest(seq)
-    }
-  }
-
-  /** Retries only the ranking after it failed, without spending another chat turn. */
-  async function retryRanking() {
-    const pending = pendingRankingRef.current
-    if (!pending || loading) return
-    const seq = beginRequest()
-
-    autoScrollTargetRef.current = 'loading'
-    setError('')
-    setLoading(true)
-    setLoadingStage('ranking')
-
-    try {
-      await runRanking(pending.transcript, pending.profile, seq)
-    } catch (err) {
-      if (requestSeqRef.current !== seq) return
-      pendingRankingRef.current = pending
-      setRankingRetryAvailable(true)
-      setError(err.message || 'Unable to rank the studies right now.')
-    } finally {
-      finishRequest(seq)
-    }
-  }
-
-  if (!isExpanded || isHidden) {
-    return null
+    onSave(edited)
   }
 
   return (
-    <div
-      className={`fixed z-[60] flex justify-center ${isMobileSheet ? 'inset-x-0 top-0 items-end' : '[left:max(0.75rem,env(safe-area-inset-left))] [right:max(0.75rem,env(safe-area-inset-right))] sm:left-auto sm:right-6 sm:justify-end'}`}
-      style={floatingDockStyle}
+    <form onSubmit={save} className="space-y-4">
+      <h3 className="text-lg font-bold">Edit patient details</h3>
+      {history.map((message, index) => message.role === 'user' && (
+        <label key={index} className="block space-y-2 text-sm font-medium text-gray-700">
+          <span>{history[index - 1]?.content || 'Patient details'}</span>
+          <textarea
+            name={String(index)}
+            defaultValue={message.content}
+            onChange={(event) => event.currentTarget.setCustomValidity('')}
+            rows={index ? 2 : 4}
+            required
+            maxLength={MAX_INPUT_LENGTH}
+            autoComplete="off"
+            className={`block w-full resize-y rounded-xl border border-gray-300 p-4 text-base leading-relaxed ${FOCUS}`}
+          />
+        </label>
+      ))}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className={SECONDARY}>Cancel</button>
+        <button type="submit" className={PRIMARY}>Update search</button>
+      </div>
+    </form>
+  )
+}
+
+function readViewport() {
+  const viewport = window.visualViewport
+  const height = viewport?.height ?? window.innerHeight
+  return {
+    height: Math.round(height),
+    bottom: Math.max(0, Math.round(window.innerHeight - height - (viewport?.offsetTop ?? 0))),
+    mobile: window.innerWidth < 640,
+  }
+}
+
+function useFloatingViewport(visible) {
+  const [viewport, setViewport] = useState(readViewport)
+  useLayoutEffect(() => {
+    if (!visible) return
+    function update() {
+      const next = readViewport()
+      setViewport((prev) => prev.height === next.height && prev.bottom === next.bottom && prev.mobile === next.mobile ? prev : next)
+    }
+    update()
+    const visual = window.visualViewport
+    visual?.addEventListener('resize', update)
+    visual?.addEventListener('scroll', update)
+    window.addEventListener('resize', update)
+    return () => {
+      visual?.removeEventListener('resize', update)
+      visual?.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [visible])
+  return viewport
+}
+
+export default function TrialAssistantPanel({ isExpanded, isHidden, onMinimize, onActivity }) {
+  const pathname = usePathname()
+  const lastPath = useRef(pathname)
+  const dialog = useRef(null)
+  const inputRef = useRef(null)
+  const log = useRef(null)
+  const lastTurn = useRef(null)
+  const visible = isExpanded && !isHidden
+  const { height, bottom, mobile } = useFloatingViewport(visible)
+  const {
+    search, input, setInput, error, stage, editDraft, startEdit, cancelEdit,
+    submit, revise, reset, rankNow, stop,
+  } = useTrialAssistant()
+  const voice = useTrialDictation({ visible, input, setInput, maxLength: MAX_INPUT_LENGTH })
+  const { messages, results, rankingPreview, rankingPending } = search
+  const hasResults = results.length > 0
+  const canEdit = !stage && (hasResults || rankingPending)
+  const editing = Boolean(editDraft)
+  const hasStarted = messages.length > 0 || Boolean(input)
+  const alert = error || voice.error
+  const compact = height < 470
+
+  useEffect(() => {
+    onActivity(stage ? 'searching' : hasResults ? 'results' : hasStarted ? 'started' : '')
+  }, [onActivity, stage, hasResults, hasStarted])
+
+  useEffect(() => {
+    if (lastPath.current !== pathname && mobile && isExpanded) onMinimize({ restoreFocus: false })
+    lastPath.current = pathname
+  }, [pathname, mobile, isExpanded, onMinimize])
+
+  useLayoutEffect(() => {
+    if (!visible) return
+    const panel = dialog.current
+    const priorOverflow = document.body.style.overflow
+    if (mobile) {
+      panel.showModal()
+      document.body.style.overflow = 'hidden'
+    } else {
+      panel.show()
+    }
+    // On touch screens let people read the examples before raising the keyboard.
+    const target = !mobile && inputRef.current ? inputRef.current : log.current
+    target.focus({ preventScroll: true })
+    return () => {
+      panel.close()
+      if (mobile) document.body.style.overflow = priorOverflow
+    }
+  }, [visible, mobile])
+
+  useLayoutEffect(() => {
+    if (editing) {
+      lastTurn.current = null
+      return
+    }
+    if (!visible || lastTurn.current === search) return
+    lastTurn.current = search
+    const node = log.current
+    const resultHeader = node.querySelector('section')
+    node.scrollTop = resultHeader ? resultHeader.offsetTop - 8 : messages.length ? node.scrollHeight : 0
+  }, [visible, search, messages.length, editing])
+
+  useLayoutEffect(() => {
+    if (!visible) return
+    if (!mobile && document.activeElement !== document.body && !dialog.current.contains(document.activeElement)) return
+    if (editing) {
+      log.current.scrollTop = 0
+      log.current.querySelector('textarea')?.focus({ preventScroll: true })
+    } else if (stage || canEdit) {
+      log.current.focus({ preventScroll: true })
+    } else if (!mobile) {
+      inputRef.current?.focus({ preventScroll: true })
+    }
+  }, [editing, stage, canEdit, visible, mobile])
+
+  function newSearch() {
+    voice.stop()
+    reset()
+    if (!mobile) requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
+  function send(event) {
+    event.preventDefault()
+    if (!input.trim() || stage) return
+    voice.stop()
+    submit()
+  }
+
+  function navigate() {
+    onMinimize({ restoreFocus: false })
+  }
+
+  const style = {
+    bottom: mobile ? bottom : `calc(${bottom + 24}px + env(safe-area-inset-bottom))`,
+    height: mobile ? height : `min(42rem, ${Math.max(0, height - 48)}px)`,
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      id="trial-assistant-panel"
+      aria-labelledby="trial-assistant-title"
+      onCancel={(event) => { event.preventDefault(); onMinimize() }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        if (editing) cancelEdit()
+        else onMinimize()
+      }}
+      className="fixed inset-auto right-0 z-[60] m-0 max-h-none w-full max-w-none flex-col overflow-hidden border-0 bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-black/20 open:flex sm:right-6 sm:w-[27rem] sm:rounded-3xl sm:ring-1 sm:ring-black/10"
+      style={style}
     >
-      {isMobileSheet ? (
-        <button
-          type="button"
-          onClick={minimizeAssistant}
-          aria-label="Close trial assistant"
-          className="absolute inset-0 bg-black/10 backdrop-blur-[1.5px]"
-        />
-      ) : null}
-      <aside
-        id={PANEL_ID}
-        aria-labelledby={TITLE_ID}
-        className={`relative flex w-full flex-col overflow-hidden border border-black/10 bg-white ${isMobileSheet ? 'max-w-none rounded-t-[1.5rem] rounded-b-none border-x-0 border-b-0 shadow-[0_-18px_48px_rgba(0,0,0,0.18)]' : 'max-w-[22rem] rounded-2xl shadow-2xl sm:max-w-[24rem]'}`}
-        style={panelStyle}
-      >
-        <div className={`flex items-start justify-between gap-2 border-b border-black/5 bg-gray-50 ${isMobileSheet ? 'px-4 py-3' : 'px-3 py-3 sm:gap-3 sm:px-4 sm:py-4'}`}>
-          <div className="min-w-0 flex-1">
-            <h2 id={TITLE_ID} className="text-base font-semibold tracking-tight text-gray-900">Trial assistant</h2>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={resetAssistant}
-              className={`touch-manipulation whitespace-nowrap border border-black/10 bg-white font-medium text-gray-700 transition active:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30 ${isMobileSheet ? 'min-h-10 rounded-xl px-3 text-[13px]' : 'min-h-9 rounded-lg px-2.5 text-[13px] sm:min-h-11 sm:rounded-xl sm:px-3.5 sm:text-sm'}`}
-            >
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={minimizeAssistant}
-              className={`touch-manipulation whitespace-nowrap border border-black/10 bg-white font-medium text-gray-700 transition active:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30 ${isMobileSheet ? 'min-h-10 rounded-xl px-3 text-[13px]' : 'min-h-9 rounded-lg px-2.5 text-[13px] sm:min-h-11 sm:rounded-xl sm:px-3.5 sm:text-sm'}`}
-              aria-label="Minimize trial assistant"
-            >
-              Minimize
+      <div className="shrink-0 bg-purple text-white" style={mobile ? { paddingTop: 'env(safe-area-inset-top)' } : undefined}>
+        <div className={`flex items-center gap-2 pl-4 pr-2 ${compact ? 'py-1' : 'py-2'}`}>
+          <Icon name="search" className="h-6 w-6 shrink-0" />
+          <h2 id="trial-assistant-title" className="text-base font-bold tracking-tight">Trial assistant</h2>
+          <span className="rounded-md bg-white/15 px-2 py-1 text-xs font-semibold">Beta</span>
+          <div className="ml-auto flex items-center">
+            {!hasResults && (messages.length || input || voice.listening) ? (
+              <button type="button" onClick={newSearch} aria-label="Reset search" title="Reset search" className={HEADER_ACTION}>
+                <Icon name="reset" />
+              </button>
+            ) : null}
+            <button type="button" onClick={() => onMinimize()} aria-label="Minimize trial assistant" title="Minimize" className={HEADER_ACTION}>
+              <Icon name="minimize" className="h-6 w-6" />
             </button>
           </div>
         </div>
+      </div>
 
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div
-            ref={logRef}
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions text"
-            aria-busy={loading && loadingStage === 'chat'}
-            className={`flex-1 overflow-y-auto overscroll-y-contain ${isMobileSheet ? 'space-y-3 px-4 py-4' : 'space-y-3 px-3 py-3 sm:space-y-4 sm:px-4 sm:py-4'}`}
-            style={{ WebkitOverflowScrolling: 'touch' }}
-          >
+      <div ref={log} tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none [overflow-wrap:anywhere]">
+        {editing ? (
+          <EditDetails messages={editDraft} onSave={revise} onCancel={cancelEdit} />
+        ) : !messages.length ? (
+          <Welcome
+            showExamples={!input && !voice.listening}
+            onChoose={(example) => { setInput(example); inputRef.current.focus() }}
+          />
+        ) : (
+          <div role="log" aria-label="Trial search conversation" aria-live="polite" aria-relevant="additions" className="space-y-4">
             {messages.map((message, index) => {
-              const isAssistant = message.role === 'assistant'
-              const isLatestAssistantMessage = isAssistant && index === messages.length - 1
+              if (hasResults && index === messages.length - 1) return null
+              const user = message.role === 'user'
               return (
-                <div
-                  key={`${message.role}-${index}`}
-                  ref={isLatestAssistantMessage ? latestAssistantMessageRef : null}
-                  className={`flex ${isAssistant ? 'justify-start' : 'justify-end'}`}
+                <p
+                  key={index}
+                  className={`w-fit max-w-[94%] whitespace-pre-wrap rounded-2xl px-4 py-2 text-[15px] leading-relaxed ${
+                    user ? 'ml-auto rounded-br-sm bg-purple text-white' : 'rounded-bl-sm bg-gray-100 text-gray-800'
+                  }`}
                 >
-                  <div
-                    className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                      isAssistant
-                        ? 'bg-gray-50 text-gray-800 border border-black/5'
-                        : 'bg-purple text-white'
-                    }`}
-                  >
-                    {message.content}
-                  </div>
-                </div>
+                  <span className="sr-only">{user ? 'You' : 'Trial assistant'}. </span>
+                  {message.content}
+                </p>
               )
             })}
-
-            {loading && (
-              <div ref={loadingMessageRef} className="flex justify-start">
-                <div className="rounded-2xl border border-black/5 bg-gray-50 px-4 py-3 text-sm text-gray-500">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="animate-pulse">
-                      {loadingStage === 'ranking' ? 'Ranking the recruiting studies' : 'Reading the details'}
-                    </span>
-                    <span className="inline-flex gap-1" aria-hidden="true">
-                      <span className="h-1 w-1 rounded-full bg-gray-400 animate-bounce [animation-delay:0ms]" />
-                      <span className="h-1 w-1 rounded-full bg-gray-400 animate-bounce [animation-delay:150ms]" />
-                      <span className="h-1 w-1 rounded-full bg-gray-400 animate-bounce [animation-delay:300ms]" />
-                    </span>
-                  </span>
-                </div>
-              </div>
+            {hasResults && <TrialAssistantResults results={results} profileSummary={search.profileSummary} onNavigate={navigate} />}
+            {rankingPreview && !stage && !input.trim() && (
+              <button type="button" onClick={rankNow} className={SECONDARY}>Show studies with these details</button>
             )}
-
-            {fallbackResults.length > 0 && (
-              <div ref={resultsSectionRef} className="space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Possible studies</p>
-                  <Link
-                    href="/trials"
-                    prefetch={false}
-                    onClick={handleAssistantNavigation}
-                    className="touch-manipulation text-xs font-medium text-purple hover:text-purple/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30 sm:text-sm"
-                  >
-                    View all studies
-                  </Link>
-                </div>
-
-                {fallbackResults.map((result) => {
-                  const badge = decisionBadge(result.decision)
-                  return (
-                    <article key={result._id} className="space-y-3 rounded-xl border border-black/5 bg-gray-50 p-3 sm:p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          {result.slug ? (
-                            <h3 className="text-sm font-semibold leading-snug text-gray-900">
-                              <Link
-                                href={`/trials/${result.slug}`}
-                                prefetch={false}
-                                onClick={handleAssistantNavigation}
-                                className="touch-manipulation rounded-sm hover:text-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30"
-                              >
-                                {result.title}
-                              </Link>
-                            </h3>
-                          ) : (
-                            <h3 className="text-sm font-semibold text-gray-900">{result.title}</h3>
-                          )}
-                          <p className="text-xs text-gray-600">{statusLabel(result.status)}</p>
-                        </div>
-                        <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold sm:text-[11px] ${badge.className}`}>
-                          {badge.label}
-                        </span>
-                      </div>
-
-                      <ResultReasonList title="Why it may fit" reasons={result.matchedReasons} />
-                      <ResultReasonList title="Still needs clarification" reasons={result.missingReasons} />
-                      <ResultReasonList
-                        title="Why it looks unlikely"
-                        reasons={result.decision === 'unlikely' ? result.mismatchReasons : []}
-                      />
-                    </article>
-                  )
-                })}
+            {!hasResults && !stage && !rankingPreview && !rankingPending && !error && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {search.profileSummary && !input && (
+                  <button type="button" onClick={startEdit} className={SECONDARY}>Edit details</button>
+                )}
+                <StudyListLink onNavigate={navigate} />
               </div>
             )}
           </div>
+        )}
+      </div>
 
-          <div
-            className={`space-y-3 border-t border-black/5 bg-white ${isMobileSheet ? 'px-4 pt-3' : 'px-3 py-3 sm:px-4 sm:py-4'}`}
-            style={isMobileSheet ? { paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' } : undefined}
-          >
-            {error && (
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p id={ERROR_ID} role="alert" className="text-sm font-medium text-red-700">
-                  {error}
-                </p>
-                {rankingRetryAvailable && !loading ? (
-                  <button
-                    type="button"
-                    onClick={retryRanking}
-                    className="min-h-9 shrink-0 touch-manipulation rounded-lg border border-black/10 bg-white px-3 text-[13px] font-medium text-gray-700 transition active:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30 sm:text-sm"
-                  >
-                    Try the ranking again
-                  </button>
-                ) : null}
-              </div>
+      <div
+        className={`shrink-0 border-t border-gray-100 bg-white px-4 ${compact ? 'py-1' : 'py-2'}`}
+        style={mobile ? { paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' } : undefined}
+      >
+        {alert && (
+          <div className="flex items-center justify-between gap-2">
+            <p role="alert" className="text-sm font-medium text-red-800">{alert}</p>
+            <div className="shrink-0"><StudyListLink onNavigate={navigate} /></div>
+          </div>
+        )}
+        {stage ? (
+          <Progress stage={stage} onStop={stop} />
+        ) : canEdit && !editing ? (
+          <div className="flex flex-wrap justify-between gap-2">
+            <button type="button" onClick={startEdit} className={`${SECONDARY} inline-flex items-center gap-2`}>
+              <Icon name="edit" className="h-4 w-4" /> Edit details
+            </button>
+            {hasResults ? (
+              <button type="button" onClick={newSearch} className={PRIMARY}>New patient</button>
+            ) : (
+              <button type="button" onClick={rankNow} className={PRIMARY}>{error ? 'Retry ranking' : 'Resume search'}</button>
             )}
-            {chatLocked ? (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p id={HELP_ID} className="text-sm leading-relaxed text-gray-600">
-                  Results are shown above. Press Reset to start a new search.
-                </p>
+          </div>
+        ) : !editing ? (
+          <form onSubmit={send}>
+            <div className="flex items-end gap-1 rounded-2xl border border-gray-300 bg-white p-1 focus-within:border-purple focus-within:ring-2 focus-within:ring-purple/15">
+              <label htmlFor="trial-assistant-input" className="sr-only">Non-identifying patient details</label>
+              <textarea
+                id="trial-assistant-input"
+                ref={inputRef}
+                aria-describedby="trial-assistant-help"
+                autoComplete="off"
+                value={input}
+                maxLength={MAX_INPUT_LENGTH}
+                onChange={(event) => { voice.stop(); setInput(event.target.value) }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                  event.preventDefault()
+                  event.currentTarget.form.requestSubmit()
+                }}
+                rows={compact ? 1 : 2}
+                placeholder={messages.length ? 'Add details…' : 'Enter patient details…'}
+                className="min-h-11 min-w-0 flex-1 resize-none rounded-xl bg-white px-2 py-2 text-base leading-relaxed text-gray-900 outline-none placeholder:text-gray-500"
+              />
+              {voice.available && (
                 <button
                   type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="min-h-10 w-full rounded-xl bg-gray-300 px-4 py-2 text-sm font-semibold text-white sm:min-h-11 sm:w-auto sm:shrink-0"
+                  onClick={voice.toggle}
+                  aria-label={voice.listening ? 'Stop voice input' : 'Start voice input'}
+                  title={voice.listening ? 'Stop dictation' : 'Dictate with microphone'}
+                  aria-pressed={voice.listening}
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl active:scale-95 ${FOCUS} ${voice.listening ? 'bg-red-50 text-red-800 hover:bg-red-100' : 'text-gray-600 hover:bg-gray-100'}`}
                 >
-                  Send
+                  <Icon name="mic" />
                 </button>
-              </div>
-            ) : (
-              <form ref={formRef} onSubmit={handleSubmit} className="space-y-3">
-                <label htmlFor={INPUT_ID} className="sr-only">
-                  Enter non-identifying diagnosis and eGFR, or say the patient is on dialysis
-                </label>
-                <div className="flex items-start gap-2">
-                  <textarea
-                    ref={inputRef}
-                    id={INPUT_ID}
-                    aria-describedby={error ? `${HELP_ID} ${ERROR_ID}` : HELP_ID}
-                    value={input}
-                    onChange={(event) => setInput(event.target.value.slice(0, MAX_INPUT_LENGTH))}
-                    onFocus={() => setInputFocused(true)}
-                    onBlur={() => setInputFocused(false)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter') return
-                      if (event.shiftKey) return
-                      if (event.isComposing) return
-                      event.preventDefault()
-                      if (loading || chatLocked || !input.trim()) return
-                      formRef.current?.requestSubmit?.()
-                    }}
-                    rows={isMobileSheet ? 2 : 3}
-                    maxLength={MAX_INPUT_LENGTH}
-                    placeholder="Diagnosis and eGFR, or say the patient is on dialysis."
-                    className={`flex-1 rounded-xl border border-black/10 px-4 py-3 text-base focus:border-purple focus:outline-none focus:ring-2 focus:ring-purple/30 sm:text-sm ${isMobileSheet ? 'min-h-[4rem]' : 'min-h-[4.5rem] sm:min-h-[5.5rem]'}`}
-                  />
-                  {voiceSupported ? (
-                    <button
-                      type="button"
-                      onClick={toggleVoiceRecognition}
-                      disabled={loading}
-                      aria-pressed={voiceListening}
-                      title={voiceListening ? 'Stop dictation' : 'Dictate with microphone'}
-                      aria-label={voiceListening ? 'Stop voice input' : 'Start voice input'}
-                      className={`flex shrink-0 touch-manipulation items-center justify-center self-start rounded-xl border text-sm font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30 disabled:opacity-50 ${isMobileSheet ? 'h-11 w-11' : 'h-10 w-10 sm:h-11 sm:w-11'} ${
-                        voiceListening
-                          ? 'border-red-200 bg-red-50 text-red-800'
-                          : 'border-black/10 bg-white text-gray-700 active:bg-gray-50 hover:border-purple/30'
-                      }`}
-                    >
-                      <span className="sr-only">{voiceListening ? 'Stop' : 'Microphone'}</span>
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        className="h-5 w-5"
-                        aria-hidden
-                      >
-                        <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 1 1-10 0H5a7 7 0 0 0 6 6.92V20H9v2h6v-2h-2v-2.08A7 7 0 0 0 19 11h-2z" />
-                      </svg>
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                  {!(isMobileSheet && inputFocused) ? (
-                    <p id={HELP_ID} className="text-sm leading-relaxed text-gray-600">
-                      Non-identifying details only. No names, birth dates, phone numbers, or record numbers. Data are not stored.
-                    </p>
-                  ) : (
-                    <p id={HELP_ID} className="sr-only">
-                      Non-identifying details only. No names, birth dates, phone numbers, or record numbers. Data are not stored.
-                    </p>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={loading || !input.trim()}
-                    className="min-h-10 w-full touch-manipulation rounded-xl bg-purple px-4 py-2 text-sm font-semibold text-white transition active:scale-[0.99] active:bg-purple/95 hover:bg-purple/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/30 disabled:scale-100 disabled:bg-gray-300 disabled:text-white disabled:opacity-100 sm:min-h-11 sm:w-auto sm:shrink-0"
-                  >
-                    {loading ? 'Sending...' : 'Send'}
-                  </button>
-                </div>
-              </form>
+              )}
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                aria-label={error ? 'Retry message' : 'Send message'}
+                title={error ? 'Retry message' : 'Send message'}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple text-white transition hover:bg-purple/90 active:scale-95 disabled:bg-gray-100 disabled:text-gray-500 ${FOCUS}`}
+              >
+                <Icon name={error ? 'reset' : 'send'} />
+              </button>
+            </div>
+            {voice.listening && <p role="status" className="pt-1 text-sm text-red-800">Listening… Check the text before sending.</p>}
+            {input.length >= MAX_INPUT_LENGTH - 60 && (
+              <p role="status" className="pt-1 text-right text-xs text-gray-600">{MAX_INPUT_LENGTH - input.length} characters left</p>
             )}
-          </div>
-        </div>
-      </aside>
-    </div>
+          </form>
+        ) : null}
+        {((!canEdit && !stage) || editing) && (
+          <p id="trial-assistant-help" className="flex items-center justify-center gap-1 pt-2 text-xs leading-relaxed text-gray-600">
+            <Icon name="lock" className="h-4 w-4 shrink-0" /> No names, birth dates, contact details or IDs.
+          </p>
+        )}
+      </div>
+    </dialog>
   )
 }

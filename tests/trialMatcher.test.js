@@ -438,3 +438,73 @@ test('still flags an eGFR mismatch when the patient falls outside every named co
   assert.equal(result.decision, 'unlikely')
   assert.ok(result.mismatchReasons.some((reason) => reason.toLowerCase().includes('egfr')))
 })
+
+test('explicit dialysis requirements distinguish the modality and negative wording', () => {
+  for (const [criterion, dialysisStatus] of [
+    ['Adults on maintenance hemodialysis', 'peritoneal_dialysis'],
+    ['Patients receiving chronic haemodialysis', 'peritoneal_dialysis'],
+    ['Receiving peritoneal dialysis for 90 days', 'hemodialysis'],
+    ['Adults not on dialysis', 'hemodialysis'],
+    ['Not receiving dialysis', 'any_dialysis'],
+    ['Receiving any form of dialysis regularly', 'not_on_dialysis'],
+  ]) {
+    const trial = { title: 'Study', inclusionCriteria: [criterion] }
+    assert.equal(matchTrialToPatient(trial, { dialysisStatus }).decision, 'unlikely', criterion)
+  }
+})
+
+test('alternative groups and unknown dialysis details are kept for review', () => {
+  const mixed = { inclusionCriteria: ['Receiving hemodialysis or peritoneal dialysis'] }
+  for (const dialysisStatus of ['hemodialysis', 'peritoneal_dialysis']) {
+    assert.equal(matchTrialToPatient(mixed, { dialysisStatus }).decision, 'match')
+  }
+  for (const criterion of ['Any kidney function, including those on dialysis', 'eGFR <25 or receiving dialysis']) {
+    const result = matchTrialToPatient({ inclusionCriteria: [criterion] }, { dialysisStatus: 'not_on_dialysis', egfr: 22 })
+    assert.notEqual(result.decision, 'unlikely', criterion)
+  }
+  const trial = { inclusionCriteria: ['On maintenance hemodialysis'] }
+  assert.equal(matchTrialToPatient(trial, { dialysisStatus: 'any_dialysis' }).decision, 'possible')
+  assert.equal(matchTrialToPatient(trial, { egfr: 25 }).decision, 'possible')
+})
+
+test('a general transplant tag cannot turn a candidate into a recipient', () => {
+  const result = matchTrialToPatient(
+    { title: 'Kidney transplant recipients with rejection' },
+    { populationTags: ['kidney_transplant'], transplantStatus: 'transplant_candidate' }
+  )
+  assert.equal(result.matchedReasons.length, 0)
+  assert.notEqual(result.decision, 'match')
+})
+
+test('a current HD requirement takes precedence over prior dialysis of any type', () => {
+  const trial = { inclusionCriteria: ['Receiving any form of dialysis regularly for 90 days', 'Currently receiving HD in-centre'] }
+  assert.equal(matchTrialToPatient(trial, { dialysisStatus: 'peritoneal_dialysis' }).decision, 'unlikely')
+  assert.equal(matchTrialToPatient(trial, { dialysisStatus: 'hemodialysis' }).decision, 'match')
+})
+
+test('incidental and alternative mentions of hemodialysis are not hard requirements', () => {
+  for (const inclusionCriteria of [
+    ['For CKD participants: eGFR < 90', 'For patients on maintenance hemodialysis: over three months'],
+    ['Adults who have never received hemodialysis'],
+    ['eGFR < 25 or on maintenance hemodialysis'],
+    ['Participants with a history of hemodialysis'],
+  ]) {
+    const result = matchTrialToPatient({ inclusionCriteria }, { dialysisStatus: 'not_on_dialysis', egfr: 20 })
+    assert.notEqual(result.decision, 'unlikely', inclusionCriteria[0])
+  }
+})
+
+test('preserves strict eGFR limits and alternatives written on the same line', () => {
+  const study = (line) => ({ title: 'Kidney study', inclusionCriteria: [line] })
+  for (const [line, egfr] of [
+    ['eGFR ≥ 15 to < 45', 45],
+    ['eGFR >= 30 and < 60', 63],
+    ['eGFR >30', 30],
+    ['eGFR <15 mL/min', 15],
+  ]) {
+    assert.equal(matchTrialToPatient(study(line), { egfr }).decision, 'unlikely', line)
+  }
+  const alternative = study('eGFR 20-40 or eGFR 61-90')
+  assert.notEqual(matchTrialToPatient(alternative, { egfr: 65 }).decision, 'unlikely')
+  assert.equal(matchTrialToPatient(alternative, { egfr: 55 }).decision, 'unlikely')
+})

@@ -179,3 +179,33 @@ test('qualitative proteinuria keeps a thresholded study possible until a number 
   assert.ok(evaluation.matchedReasons.some((reason) => reason.includes('reported qualitatively')))
   assert.ok(evaluation.missingReasons.some((reason) => reason.includes('quantitative urine protein value')))
 })
+
+test('a nearby eGFR is never a missing urine result', () => {
+  for (const text of [
+    'eGFR 40, ACR unavailable', 'ACR unknown eGFR 42', 'eGFR 26, no proteinuria',
+    'no proteinuria eGFR 34', 'eGFR 39 PCR pending', 'ACR and PCR unavailable, eGFR 30',
+  ]) {
+    const parsed = parseUrineProteinProfileFromText(text, { defaultUnit: 'mg_per_mmol' })
+    assert.equal(hasQuantitativeUrineProteinData(parsed), false, text)
+  }
+})
+
+test('ACR and PCR keep their own values and units in compact sentences', () => {
+  const parsed = parseUrineProteinProfileFromText('ACR 15 PCR 40 mg/g', { defaultUnit: 'mg_per_mmol' })
+  assert.equal(parsed.acr.reportedValue, 15)
+  assert.equal(parsed.acr.reportedUnit, 'mg_per_mmol')
+  assert.equal(parsed.pcr.reportedValue, 40)
+  assert.equal(parsed.pcr.reportedUnit, 'mg_per_g')
+  const corrected = parseUrineProteinProfileFromText('ACR 45, correction ACR 4.25', { defaultUnit: 'mg_per_mmol' })
+  assert.equal(corrected.acr.reportedValue, 4.25)
+})
+
+test('cross-assay estimates alone flag a need to confirm instead of proving a threshold', () => {
+  const constraints = extractUrineProteinConstraintsFromTexts(['UPCR at least 100 mg/mmol'])
+  for (const text of ['ACR 1 mg/mmol', 'ACR 300 mg/mmol']) {
+    const urineProtein = parseUrineProteinProfileFromText(text)
+    const result = evaluateUrineProteinConstraints({ urineProtein }, constraints)
+    assert.equal(result.mismatchReasons.length, 0)
+    assert.ok(result.missingReasons.length, text)
+  }
+})

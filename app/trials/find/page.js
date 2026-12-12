@@ -51,7 +51,7 @@ export default async function TrialMatchingAssistantPage() {
   const studyCount = studies.length
 
   return (
-    <main className="max-w-[1400px] mx-auto px-6 md:px-12 py-12 space-y-8">
+    <div className="max-w-[1400px] mx-auto px-6 md:px-12 py-12 space-y-8">
       <div className="space-y-3">
         <Link href="/trials" prefetch={false} className="text-sm text-gray-500 hover:text-purple transition">
           ← Back to all studies
@@ -75,19 +75,16 @@ export default async function TrialMatchingAssistantPage() {
 
       {isTrialMatchingEnabled ? (
         <section className="bg-white border border-black/5 rounded-xl p-6 shadow-sm space-y-4">
-          <h2 className="text-xl font-semibold">Use The Floating Assistant</h2>
+          <h2 className="text-xl font-semibold">Start a trial search</h2>
           <p className="text-sm text-gray-700">
-            The trial assistant now appears in the bottom-right corner across public pages and can be minimized while
-            you browse. On the homepage it opens automatically to invite the first question.
+            Select “Find studies for your patients” at the bottom of the screen. Enter a kidney diagnosis and eGFR,
+            or the type of dialysis. Leave out names, birth dates, contact details and record numbers.
           </p>
           <p className="text-sm text-gray-700">
-            It currently searches across {studyCount} actively recruiting {studyCount === 1 ? 'study' : 'studies'} and
-            keeps the conversation available as you move between pages.
+            You can skip optional questions, edit the details and review each study with a coordinator.
+            Minimize the assistant to keep your search while you browse. Choose “New patient” to clear the results.
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/" prefetch={false} className="inline-flex text-sm font-medium text-purple hover:text-purple/80">
-              Go to homepage
-            </Link>
             <Link href="/trials" prefetch={false} className="inline-flex text-sm font-medium text-purple hover:text-purple/80">
               Browse studies
             </Link>
@@ -105,6 +102,6 @@ export default async function TrialMatchingAssistantPage() {
           </Link>
         </section>
       )}
-    </main>
+    </div>
   )
 }

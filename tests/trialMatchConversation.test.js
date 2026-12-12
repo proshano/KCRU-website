@@ -122,3 +122,14 @@ test('models that do not take a reasoning parameter are left alone', () => {
     assert.equal(buildOpenRouterReasoningOptions(model), undefined, model)
   }
 })
+
+test('a failed or truncated extraction is retryable and never echoes a provider response', async (t) => {
+  const { generateTrialMatchConversation } = await import('../lib/summaries.js')
+  const provider = t.mock.method(globalThis, 'fetch', async () => new Response('private error body', { status: 500 }))
+  const input = { messages: [{ role: 'user', content: 'Example' }] }
+  const options = { provider: 'openrouter', apiKey: 'test-key' }
+  await assert.rejects(generateTrialMatchConversation(input, options), /unable to read/i)
+  provider.mock.mockImplementation(async () => Response.json({ choices: [{ message: { content: '{"assistant_reply":' } }] }))
+  await assert.rejects(generateTrialMatchConversation(input, options), /unable to read/i)
+  assert.ok(provider.mock.calls[0].arguments[1].signal instanceof AbortSignal)
+})

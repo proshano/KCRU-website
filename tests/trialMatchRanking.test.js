@@ -233,3 +233,97 @@ test('the interim reply does not restate a status as a population tag', () => {
     'Checking the recruiting studies for: Hemodialysis, Diabetes: Yes.'
   )
 })
+
+test('an explicit study or diagnosis can reach a full shortlist even after a short follow-up', () => {
+  const named = buildStudy(30, { title: 'Zebra registry for tuberous sclerosis' })
+  const studies = [
+    ...Array.from({ length: 20 }, (_, i) => buildStudy(i)),
+    named,
+    buildStudy(31, { title: 'Zebra', status: 'completed' }),
+  ]
+  const messages = [{ role: 'user', content: 'Zebra registry' }, { role: 'user', content: '45' }]
+  for (const shortlist of [
+    buildLlmRankingShortlist(studies, { egfr: 45 }, messages),
+    buildLlmRankingShortlist(studies, { diagnosis: 'Tuberous sclerosis' }, []),
+  ]) {
+    assert.ok(shortlist.includes(named))
+    assert.ok(shortlist.every((s) => s.status === 'recruiting'))
+    assert.equal(shortlist.length, MAX_LLM_RANK_STUDIES)
+  }
+})
+
+test('no conflicting dialysis studies or unsupported filler appear as matches', async () => {
+  const studies = [
+    buildStudy(1, { inclusionCriteria: ['Receiving maintenance hemodialysis'] }),
+    buildStudy(2, { title: 'Unrelated study' }),
+    buildStudy(3, { status: 'coming_soon', inclusionCriteria: ['Receiving peritoneal dialysis'] }),
+  ]
+  for (const rankings of [[], [{ study_id: 'study-1', relevance: 'strong', one_line_reason: 'Dialysis.' }]]) {
+    const results = await withStubbedFetch(
+      async () => openRouterResponse(rankings),
+      () => rankStudiesForProfile({
+        studies,
+        profile: { dialysisStatus: 'peritoneal_dialysis', ageYears: 59 },
+        llmOptions: { provider: 'openrouter', apiKey: 'test-key' },
+      })
+    )
+    assert.deepEqual(results, [])
+    assert.equal(describeRankingOutcome(results).conversationComplete, false)
+  }
+})
+
+test('a model suggestion cannot override a clear reported lab conflict, but estimates and alternative cohorts remain reviewable', async () => {
+  const criteria = [
+    ['ACR >  1.0 g/g'],
+    ['ACR ≥ 50 mg/mmol'],
+    ['UPCR > 1.0 g/g'],
+    ['ACR > 1.0 g/g', 'or PCR ≥ 10 mg/mmol'],
+    ['ACR > 1.0 g/g (only for the main cohort)'],
+    ['ACR > 1.0 g/g', 'ACR ≥ 30 mg/mmol'],
+  ]
+  const studies = criteria.map((inclusionCriteria, i) => buildStudy(i, { inclusionCriteria }))
+  const rankings = studies.map(({ _id }) => ({ study_id: _id, relevance: 'strong', one_line_reason: 'May fit.' }))
+  const results = await withStubbedFetch(
+    async () => openRouterResponse(rankings),
+    () => rankStudiesForProfile({
+      studies,
+      profile: {
+        diagnosis: 'IgA nephropathy',
+        egfr: 40,
+        urineProtein: { acr: { source: 'reported', reportedValue: 45, reportedUnit: 'mg_per_mmol' } },
+      },
+      llmOptions: { provider: 'openrouter', apiKey: 'test-key' },
+    })
+  )
+  assert.deepEqual(results.map((r) => r._id), studies.slice(1).map((s) => s._id))
+})
+
+test('an unavailable ranker with no supported fallback offers retry instead of a false negative', async () => {
+  const studies = [buildStudy(1, { title: 'Unrelated study' })]
+  await withStubbedFetch(
+    async () => { throw new Error('network error') },
+    () => assert.rejects(rankStudiesForProfile({
+      studies,
+      profile: { dialysisStatus: 'hemodialysis' },
+      llmOptions: { provider: 'openrouter', apiKey: 'test-key' },
+    }), /unable to rank/i)
+  )
+})
+
+test('a general CKD tag cannot by itself support disease-specific fallback suggestions', async () => {
+  const studies = [
+    buildStudy(1, { title: 'IgA nephropathy in CKD', inclusionCriteria: ['IgA nephropathy'] }),
+    buildStudy(2, { title: 'CKD registry' }),
+    buildStudy(3, { title: 'CKD in diabetes', inclusionCriteria: ['Type 2 diabetes'] }),
+  ]
+  const results = await withStubbedFetch(
+    async () => openRouterResponse([]),
+    () => rankStudiesForProfile({
+      studies,
+      profile: { hasDiabetes: false, populationTags: ['chronic_kidney_disease'], egfr: 35 },
+      llmOptions: { provider: 'openrouter', apiKey: 'test-key' },
+    })
+  )
+  assert.deepEqual(results.map((row) => row._id), ['study-2'])
+  assert.equal(results[0].fallback, true)
+})

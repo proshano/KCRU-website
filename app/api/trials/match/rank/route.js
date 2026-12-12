@@ -6,7 +6,12 @@ import {
   buildTrialMatchResponse,
   prepareTrialMatchRequest,
 } from '@/lib/trialMatchApi'
-import { describeRankingOutcome, hasRankableProfile, rankStudiesForProfile } from '@/lib/trialMatchRanking'
+import {
+  buildRankingProfileSummary,
+  describeRankingOutcome,
+  hasRankableProfile,
+  rankStudiesForProfile,
+} from '@/lib/trialMatchRanking'
 import { sanitizeTrialMatchMessages } from '@/lib/trialMatchRequest'
 
 /**
@@ -44,18 +49,18 @@ export async function POST(request) {
       studies: context.studies,
       profile,
       messages,
-      llmOptions: context.llmOptions,
+      llmOptions: { ...context.llmOptions, signal: request.signal },
     })
 
     return buildTrialMatchResponse({
       ok: true,
       ...describeRankingOutcome(results),
+      profileSummary: buildRankingProfileSummary(profile),
       profile,
     })
-  } catch (error) {
-    console.error('[trial-match-rank] POST failed', error)
+  } catch {
     return buildTrialMatchResponse(
-      { ok: false, error: error?.message || 'Unable to rank the studies right now.' },
+      { ok: false, error: 'Unable to rank the studies right now.' },
       500
     )
   }
