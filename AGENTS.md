@@ -68,7 +68,6 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 
 - `/training` introduces the team's work and invites informal inquiries. Staff edit the copy, reorder topics and change link labels in **Page Content → Training Page**. Keep specific openings in separate `traineeOpportunity` records. The page and `/training.md` show the listings section only for open or ongoing records.
 - `queries.trainingPage` reads the full training copy. The shared `queries.pageContent` only needs its title for discovery links. `lib/trainingPage.js` supplies Studio initial values and resolves older placeholder content for HTML, metadata and Markdown. Redeploy Studio when changing the schema.
-- In **About our research**, staff can use `{investigators}`, `{studies}`, and `{hospitals}` for live counts of clinical investigators, active studies, and coordinating hospitals in London. The home and training pages share `ACTIVE_STUDY_STATUSES` in `lib/sanity.js`.
 - The inquiry button opens `/contact?reason=training`. Keep the `training` key in **Contact Routing & Emails** and edit its description and message prompt there. A PDF CV is optional.
 
 ## Studies and Site Teams

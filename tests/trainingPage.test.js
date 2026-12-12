@@ -19,7 +19,7 @@ test('an existing listing page becomes a general research training page', () => 
   assert.equal(page.trainingEyebrow, '')
   assert.match(page.trainingOverview, /medical director/)
   assert.match(page.trainingOverview, /central coordinating team/)
-  assert.doesNotMatch(page.trainingOverview, /[{}]/)
+  assert.doesNotMatch(page.trainingOverview, /active studies|Canada and abroad|[{}]/)
   assert.equal(page.trainingTopics.length, 5)
   assert.match(page.trainingInquiryText, /during or after specialty training/)
   assert.match(page.trainingInquiryText, /availability of supervisors/)
@@ -29,8 +29,7 @@ test('an existing listing page becomes a general research training page', () => 
 test('the public page uses Studio copy and topic order, including an intentionally empty list', () => {
   const fields = pageContent.fields.filter(field => field.group === 'training')
   const initialValues = Object.fromEntries(fields.map(field => [field.name, field.initialValue]))
-  assert.deepEqual(trainingDefaults, initialValues)
-  assert.deepEqual(resolveTrainingPage(null), resolveTrainingPage(initialValues))
+  assert.deepEqual(resolveTrainingPage(null), initialValues)
   const edited = {
     ...initialValues,
     trainingTitle: 'Kidney research training',
@@ -40,15 +39,6 @@ test('the public page uses Studio copy and topic order, including an intentional
   }
   assert.deepEqual(resolveTrainingPage(edited), edited)
   assert.deepEqual(resolveTrainingPage({ trainingTopics: [] }).trainingTopics, [])
-})
-
-test('the training overview uses current counts in both default and staff-written copy', () => {
-  const trainingCounts = { investigators: 15, studies: 47, hospitals: 4 }
-  const page = resolveTrainingPage({ trainingCounts })
-  assert.match(page.trainingOverview, /15 clinical investigators and 47 active studies across 4 hospitals/)
-  const edited = { trainingCounts, trainingOverview: 'We have {studies} studies. Meet our {investigators} investigators.' }
-  assert.equal(resolveTrainingPage(edited).trainingOverview, 'We have 47 studies. Meet our 15 investigators.')
-  assert.equal(resolveTrainingPage({ ...edited, trainingCounts: null }).trainingOverview, 'We have studies. Meet our investigators.')
 })
 
 test('the training contact prompt invites a short inquiry and respects staff edits', () => {
