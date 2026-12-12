@@ -11,6 +11,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 - Favor stable patterns that minimize breakage when dependencies or frameworks update.
 - Prefer well-supported Next.js/Sanity patterns over custom or experimental approaches.
 - Keep editable content in Sanity when staff need to change it; avoid hard-coded copy.
+- Prefer the Oxford comma in website copy.
 - After major changes, review and update this file (`AGENTS.md`) for consistency.
 
 ## Key Paths
