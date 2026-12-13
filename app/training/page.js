@@ -63,7 +63,7 @@ export default async function TrainingPage() {
       <Link
         href={trainingInquiryPath}
         prefetch={false}
-        className="btn-primary text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
+        className="btn-primary text-balance text-center !text-lg max-[375px]:!px-4 max-[375px]:!text-base focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
       >
         {page.trainingInquiryLabel}
       </Link>
