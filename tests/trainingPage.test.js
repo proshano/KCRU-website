@@ -21,7 +21,7 @@ test('an existing listing page becomes a general research training page', () => 
   assert.doesNotMatch(page.trainingDescription, /inquir/i)
   assert.equal(page.trainingTopics.length, 5)
   assert.match(page.trainingInquiryText, /during or after specialty training/)
-  assert.match(page.trainingInquiryText, /availability of supervisors/)
+  assert.match(page.trainingInquiryText, /Opportunities depend on current projects and availability of funding\.$/)
   assert.doesNotMatch(JSON.stringify(page), /fellowship|how to apply|open roles/i)
 })
 
