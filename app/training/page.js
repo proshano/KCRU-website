@@ -5,7 +5,7 @@ import { resolveTrainingPage, trainingInquiryPath } from '@/lib/trainingPage'
 
 export const revalidate = 3600
 
-const bodyTextClass = 'whitespace-pre-line text-pretty leading-normal text-[#444] md:text-balance lg:text-[1.0625rem]'
+const bodyTextClass = 'whitespace-pre-line leading-normal text-[#444] max-md:text-pretty lg:text-[1.0625rem]'
 
 export async function generateMetadata() {
   const [settings, content] = await Promise.all([
@@ -64,7 +64,7 @@ export default async function TrainingPage() {
         <h2 id="training-inquiry" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
           {page.trainingInquiryTitle}
         </h2>
-        <p className={`mt-4 ${bodyTextClass}`}>
+        <p className={`mt-4 md:text-balance ${bodyTextClass}`}>
           {page.trainingInquiryText}
         </p>
         <Link
