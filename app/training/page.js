@@ -31,14 +31,14 @@ export default async function TrainingPage() {
   const page = resolveTrainingPage(content)
 
   return (
-    <div className="training-page mx-auto max-w-[1200px] space-y-8 px-6 py-8 md:px-12 md:py-10">
+    <div className="training-page mx-auto max-w-[1400px] space-y-8 px-6 py-12 md:px-12">
       <header className="max-w-4xl">
         {page.trainingEyebrow && (
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-[#666]">
             {page.trainingEyebrow}
           </p>
         )}
-        <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">{page.trainingTitle}</h1>
+        <h1 className="text-balance text-4xl font-bold tracking-tight">{page.trainingTitle}</h1>
         <p className="mt-4 whitespace-pre-line text-balance text-lg/normal text-[#333] sm:text-xl/normal">
           {page.trainingDescription}
         </p>
@@ -52,7 +52,7 @@ export default async function TrainingPage() {
               className="grid gap-2 py-6 md:grid-cols-[17rem_minmax(0,1fr)] md:items-baseline md:gap-6 md:py-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12"
             >
               <dt className="text-balance text-xl font-semibold tracking-tight">{topic.title}</dt>
-              <dd className="whitespace-pre-line leading-normal text-[#444] max-md:text-pretty lg:text-[1.0625rem]">
+              <dd className="whitespace-pre-line text-pretty leading-normal text-[#444] lg:text-[1.0625rem]">
                 {topic.description}
               </dd>
             </div>
