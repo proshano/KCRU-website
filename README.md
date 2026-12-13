@@ -20,6 +20,17 @@ This repository holds the code for [londonkidney.ca](https://londonkidney.ca), t
 
 Staff edit content in Sanity Studio. Staff tools are at `/admin`, and coordinators manage studies at `/trials/manage`. Both use LHSC or St. Joseph's Microsoft sign-in. The mailing list, the lists of staff who can sign in, and the addresses that get notification emails are edited at `/admin/people`. Site Settings in Sanity holds the feature switches, email schedules, and AI settings.
 
+## Logo files
+
+The website header uses the full colour SVG. Use the high-resolution PNG files in slides and documents, and the white versions on dark backgrounds.
+
+| Artwork | Colour | White |
+| --- | --- | --- |
+| Full logo | [SVG](public/brand/london-kidney.svg) · [PNG](public/brand/london-kidney.png) | [SVG](public/brand/london-kidney-white.svg) · [PNG](public/brand/london-kidney-white.png) |
+| Kidney symbol | [SVG](public/brand/symbol.svg) · [PNG](public/brand/symbol.png) | [SVG](public/brand/symbol-white.svg) · [PNG](public/brand/symbol-white.png) |
+
+The [square profile image](public/brand/square.png) has a white background. Next.js serves the [browser favicon](app/favicon.ico), [search icon](app/icon.png), and [Apple touch icon](app/apple-icon.png) from the `app` folder.
+
 ## For developers
 
 The site uses Next.js on Vercel, Sanity for content, Resend for email, and GitHub Actions for the daily jobs. To run it locally with Node.js 22:

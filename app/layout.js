@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { Plus_Jakarta_Sans } from 'next/font/google'
 import { sanityFetch, queries } from '@/lib/sanity'
@@ -160,10 +161,17 @@ export default async function RootLayout({ children }) {
           <div className="bg-purple h-10"></div>
 
           {/* Navigation */}
-          <nav className="sticky top-0 z-50 bg-background border-b border-black/[0.06] px-4 sm:px-6 md:px-12 pt-4 pb-1 sm:py-5">
-            <div className="max-w-[1400px] mx-auto flex flex-col gap-1 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <Link href="/" className="font-bold text-base tracking-tight text-[#444]">
-                {settings?.unitName || 'London Kidney Clinical Research'}
+          <nav className="sticky top-0 z-50 bg-background border-b border-black/[0.06] px-4 sm:px-6 md:px-12 pt-3 pb-1 sm:py-3">
+            <div className="max-w-[1400px] mx-auto flex flex-col gap-1 sm:gap-3 lg:gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <Link href="/" className="w-48 max-w-full shrink-0 sm:w-52 xl:w-56">
+                <Image
+                  src="/brand/london-kidney.svg"
+                  alt={settings?.unitName || 'London Kidney Clinical Research'}
+                  width={721}
+                  height={166}
+                  loading="eager"
+                  className="w-full h-auto"
+                />
               </Link>
               <div className="flex flex-col text-sm font-medium text-[#444] sm:flex-row sm:flex-wrap sm:gap-3 md:gap-4 md:text-base xl:gap-9">
                 {navRows.map(row => (
