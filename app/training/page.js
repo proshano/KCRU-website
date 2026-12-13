@@ -5,8 +5,6 @@ import { resolveTrainingPage, trainingInquiryPath } from '@/lib/trainingPage'
 
 export const revalidate = 3600
 
-const bodyTextClass = 'whitespace-pre-line leading-normal text-[#444] max-md:text-pretty lg:text-[1.0625rem]'
-
 export async function generateMetadata() {
   const [settings, content] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
@@ -54,27 +52,21 @@ export default async function TrainingPage() {
               className="grid gap-2 py-6 md:grid-cols-[17rem_minmax(0,1fr)] md:items-baseline md:gap-6 md:py-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12"
             >
               <dt className="text-balance text-xl font-semibold tracking-tight">{topic.title}</dt>
-              <dd className={bodyTextClass}>{topic.description}</dd>
+              <dd className="whitespace-pre-line leading-normal text-[#444] max-md:text-pretty lg:text-[1.0625rem]">
+                {topic.description}
+              </dd>
             </div>
           ))}
         </dl>
       )}
 
-      <section aria-labelledby="training-inquiry" className="max-w-4xl pt-2 md:pt-4">
-        <h2 id="training-inquiry" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
-          {page.trainingInquiryTitle}
-        </h2>
-        <p className={`mt-4 md:text-balance ${bodyTextClass}`}>
-          {page.trainingInquiryText}
-        </p>
-        <Link
-          href={trainingInquiryPath}
-          prefetch={false}
-          className="btn-primary mt-6 text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
-        >
-          {page.trainingInquiryLabel}
-        </Link>
-      </section>
+      <Link
+        href={trainingInquiryPath}
+        prefetch={false}
+        className="btn-primary text-balance text-center focus-visible:outline-offset-4 focus-visible:outline-purple active:bg-purple"
+      >
+        {page.trainingInquiryLabel}
+      </Link>
 
       {opportunities?.length > 0 && (
         <section className="space-y-6">

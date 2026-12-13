@@ -623,8 +623,6 @@ async function buildTrainingMarkdown() {
     addParagraphs(lines, topic.description)
   }
 
-  lines.push(`## ${page.trainingInquiryTitle}`, '')
-  addParagraphs(lines, page.trainingInquiryText)
   lines.push(`[${page.trainingInquiryLabel}](${baseUrl}${trainingInquiryPath})`, '')
 
   if (!opportunities?.length) return finalizeMarkdown(lines)

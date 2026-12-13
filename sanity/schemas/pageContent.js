@@ -201,8 +201,6 @@ const pageContent = {
         preview: { select: { title: 'title', subtitle: 'description' } }
       }]
     },
-    trainingField('trainingInquiryTitle', 'Inquiry heading'),
-    trainingField('trainingInquiryText', 'Inquiry instructions and availability', 6),
     {
       ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
       description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'

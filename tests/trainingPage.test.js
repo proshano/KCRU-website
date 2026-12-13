@@ -5,6 +5,7 @@ import {
   resolveTrainingPage,
   trainingContactCopy,
   trainingDefaults,
+  trainingInquiryPath,
 } from '../lib/trainingPage.js'
 import pageContent from '../sanity/schemas/pageContent.js'
 
@@ -20,8 +21,8 @@ test('an existing listing page becomes a general research training page', () => 
   assert.match(page.trainingDescription, /Physicians and medical trainees gain hands-on experience/)
   assert.doesNotMatch(page.trainingDescription, /inquir/i)
   assert.equal(page.trainingTopics.length, 5)
-  assert.match(page.trainingInquiryText, /during or after specialty training/)
-  assert.match(page.trainingInquiryText, /Opportunities depend on current projects and availability of funding\.$/)
+  assert.equal(page.trainingInquiryLabel, 'Inquire about research training')
+  assert.equal(trainingInquiryPath, '/contact?reason=training')
   assert.doesNotMatch(JSON.stringify(page), /fellowship|how to apply|open roles/i)
 })
 
@@ -33,7 +34,6 @@ test('the public page uses Studio copy and topic order, including an intentional
     ...initialValues,
     trainingTitle: 'Kidney research training',
     trainingDescription: 'Learn how we run trials in London.',
-    trainingInquiryTitle: 'Interested in joining us?',
     trainingInquiryLabel: 'Ask us a question',
     trainingTopics: [trainingDefaults.trainingTopics[3], trainingDefaults.trainingTopics[0]]
   }
@@ -41,13 +41,15 @@ test('the public page uses Studio copy and topic order, including an intentional
   assert.deepEqual(resolveTrainingPage({ trainingTopics: [] }).trainingTopics, [])
 })
 
-test('older Sanity records cannot restore the separate topics heading, overview, or header links', () => {
+test('older Sanity records cannot restore removed headings, paragraphs, or header links', () => {
   const page = resolveTrainingPage({
     trainingLearningTitle: 'Learn to run clinical trials',
     trainingLearningIntro: 'Old introduction',
     trainingOverview: 'Old overview',
     trainingTeamLabel: 'Old team link',
-    trainingStudiesLabel: 'Old studies link'
+    trainingStudiesLabel: 'Old studies link',
+    trainingInquiryTitle: 'Old inquiry heading',
+    trainingInquiryText: 'Old inquiry paragraph'
   })
   assert.deepEqual(page, trainingDefaults)
 })
