@@ -5,6 +5,8 @@ import { resolveTrainingPage, trainingInquiryPath } from '@/lib/trainingPage'
 
 export const revalidate = 3600
 
+const bodyTextClass = 'whitespace-pre-line text-pretty leading-normal text-[#444] md:text-balance lg:text-[1.0625rem]'
+
 export async function generateMetadata() {
   const [settings, content] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
@@ -31,7 +33,7 @@ export default async function TrainingPage() {
   const page = resolveTrainingPage(content)
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-8 px-6 py-8 md:space-y-10 md:px-12 md:py-12">
+    <div className="training-page mx-auto max-w-[1200px] space-y-8 px-6 py-8 md:px-12 md:py-10">
       <header className="max-w-4xl">
         {page.trainingEyebrow && (
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.08em] text-[#666]">
@@ -39,7 +41,7 @@ export default async function TrainingPage() {
           </p>
         )}
         <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">{page.trainingTitle}</h1>
-        <p className="mt-6 whitespace-pre-line text-balance text-lg leading-relaxed text-[#333] sm:text-xl sm:leading-relaxed">
+        <p className="mt-4 whitespace-pre-line text-balance text-lg/normal text-[#333] sm:text-xl/normal">
           {page.trainingDescription}
         </p>
       </header>
@@ -47,19 +49,22 @@ export default async function TrainingPage() {
       {page.trainingTopics.length > 0 && (
         <dl className="divide-y divide-black/10 border-y border-black/10">
           {page.trainingTopics.map(topic => (
-            <div key={topic._key} className="grid gap-2 py-6 md:grid-cols-[1fr_2fr] md:gap-8 lg:gap-12">
-              <dt className="text-balance text-lg font-semibold tracking-tight">{topic.title}</dt>
-              <dd className="max-w-3xl whitespace-pre-line text-pretty leading-relaxed text-[#555]">{topic.description}</dd>
+            <div
+              key={topic._key}
+              className="grid gap-2 py-6 md:grid-cols-[17rem_minmax(0,1fr)] md:items-baseline md:gap-6 md:py-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12"
+            >
+              <dt className="text-balance text-xl font-semibold tracking-tight">{topic.title}</dt>
+              <dd className={bodyTextClass}>{topic.description}</dd>
             </div>
           ))}
         </dl>
       )}
 
-      <section aria-labelledby="training-inquiry" className="max-w-3xl pt-2 md:pt-3">
+      <section aria-labelledby="training-inquiry" className="max-w-4xl pt-2 md:pt-4">
         <h2 id="training-inquiry" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
           {page.trainingInquiryTitle}
         </h2>
-        <p className="mt-4 whitespace-pre-line text-pretty leading-relaxed text-[#444]">
+        <p className={`mt-4 ${bodyTextClass}`}>
           {page.trainingInquiryText}
         </p>
         <Link

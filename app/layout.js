@@ -188,7 +188,7 @@ export default async function RootLayout({ children }) {
           </nav>
 
           {/* Main content */}
-          <main className={trialMatchingEnabled ? 'flex-1 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-0' : 'flex-1'}>{children}</main>
+          <main className={trialMatchingEnabled ? 'flex-1 pb-[calc(7.5rem+env(safe-area-inset-bottom))] has-[>.training-page]:pb-0 sm:pb-0' : 'flex-1'}>{children}</main>
 
           {/* Footer */}
           <footer className={`border-t border-black/[0.08] px-4 sm:px-6 md:px-12 text-sm text-[#888] font-medium mt-6 ${trialMatchingEnabled ? 'pt-12 pb-24 sm:py-12' : 'py-12'}`}>
