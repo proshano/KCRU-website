@@ -90,6 +90,13 @@ a {
   gap: 10px;
 }
 
+/* The study search magnifier looks around once on arrival. */
+@keyframes study-search-scan {
+  25% { translate: -4px -4px; }
+  55% { translate: 4px -4px; }
+  80% { translate: 4px 0; }
+}
+
 /* Publications ticker */
 @keyframes tickerAnim {
   0% {

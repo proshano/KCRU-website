@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { TrialSection } from './TrialCards'
@@ -32,11 +32,89 @@ function isModifiedClick(event) {
   )
 }
 
+function StudySearch({ query, onChange, resultCount, onViewResults }) {
+  const inputRef = useRef(null)
+  const countLabel = resultCount === 0
+    ? 'No matches'
+    : `${resultCount} ${resultCount === 1 ? 'study' : 'studies'}`
+
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (resultCount > 0) onViewResults()
+      }}
+      className="group flex min-w-0 items-center rounded-2xl border-2 border-purple/60 bg-white p-2 pl-4 shadow-md shadow-purple/10 ring-4 ring-purple/5 transition hover:shadow-lg hover:shadow-purple/10 focus-within:border-purple focus-within:ring-purple/20 motion-reduce:transition-none"
+    >
+      <label className="flex min-w-0 flex-1 cursor-text items-center gap-2 md:gap-4">
+        <svg
+          aria-hidden="true"
+          className="h-6 w-6 shrink-0 text-purple motion-safe:animate-[study-search-scan_1.2s_ease-in-out_0.4s] motion-safe:transition-transform motion-safe:group-hover:scale-110 motion-safe:group-focus-within:-rotate-12 motion-safe:group-focus-within:scale-110"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.25}
+          strokeLinecap="round"
+        >
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 5 5" />
+        </svg>
+        <span className="relative flex min-w-0 flex-1 items-center text-base md:text-lg">
+          <span className={query ? 'sr-only' : 'pointer-events-none absolute max-w-full truncate text-gray-600'}>
+            <span className="font-semibold text-purple">Search studies</span>
+            <span className="hidden sm:inline"> by condition, name, or investigator</span>
+          </span>
+          <input
+            ref={inputRef}
+            type="search"
+            enterKeyHint="search"
+            value={query}
+            onChange={(event) => onChange(event.target.value)}
+            className="h-11 w-full min-w-0 bg-transparent text-gray-900 caret-purple outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+        </span>
+      </label>
+      {query && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            onChange('')
+            inputRef.current.focus()
+          }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-600 hover:bg-purple/5 hover:text-purple focus-visible:ring-2 focus-visible:ring-purple active:bg-purple/10"
+        >
+          <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      )}
+      <span role="status" className="sr-only">{countLabel}</span>
+      <button
+        type="submit"
+        disabled={resultCount === 0}
+        aria-label={resultCount ? `View ${countLabel}` : countLabel}
+        className="group/results ml-1 flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-purple px-2 text-sm font-semibold tabular-nums text-white transition-colors enabled:hover:bg-purple/90 enabled:active:bg-purple/80 focus-visible:ring-2 focus-visible:ring-purple focus-visible:ring-offset-2 disabled:bg-purple/10 disabled:text-purple sm:ml-2 sm:gap-2 sm:px-4"
+      >
+        <span className="max-[359px]:hidden">{countLabel}</span>
+        <span className="hidden max-[359px]:inline">{resultCount || countLabel}</span>
+        {resultCount > 0 && (
+          <svg aria-hidden="true" className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover/results:translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m-7-7 7 7 7-7" />
+          </svg>
+        )}
+      </button>
+    </form>
+  )
+}
+
 /**
  * Client component for trials page with instant area filtering and search
  */
 export default function TrialsClient({ allTrials, areas }) {
   const [searchQuery, setSearchQuery] = useState('')
+  const resultsRef = useRef(null)
   // The prerendered page shows the full list; the area filter arrives from the URL
   // after hydration, so a plain /trials visit renders the same before and after.
   const [selectedArea, setSelectedArea] = useState(null)
@@ -111,25 +189,6 @@ export default function TrialsClient({ allTrials, areas }) {
     }
   }, [trials])
 
-  // Overall status counts (unaffected by search or area filter)
-  const { recruitingCount, comingSoonCount, activeNotRecruitingCount } = useMemo(() => {
-    let recruiting = 0
-    let comingSoon = 0
-    let activeNotRecruiting = 0
-
-    for (const t of allTrials) {
-      if (t.status === 'recruiting') recruiting += 1
-      else if (t.status === 'coming_soon') comingSoon += 1
-      else if (t.status === 'active_not_recruiting' || t.status === 'closed') activeNotRecruiting += 1
-    }
-
-    return {
-      recruitingCount: recruiting,
-      comingSoonCount: comingSoon,
-      activeNotRecruitingCount: activeNotRecruiting,
-    }
-  }, [allTrials])
-
   const visibleAreas = useMemo(
     () => areas.filter((a) => a.trialCount > 0),
     [areas]
@@ -147,64 +206,44 @@ export default function TrialsClient({ allTrials, areas }) {
         <AreaParamSync onChange={setSelectedArea} />
       </Suspense>
 
-      {/* Quick stats + Search bar row */}
-      <div className="flex flex-col md:flex-row md:items-center gap-4 mb-8">
-        {/* Stats */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="flex h-3 w-3 relative flex-shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
-            </span>
-            <span className="font-medium whitespace-nowrap">{recruitingCount} recruiting</span>
-          </div>
-          {comingSoonCount > 0 && (
+      <div className="mb-8 grid gap-4 xl:grid-cols-[5fr_2fr] xl:items-center xl:gap-8">
+        <StudySearch
+          query={searchQuery}
+          onChange={setSearchQuery}
+          resultCount={trials.length}
+          onViewResults={() => {
+            resultsRef.current.focus({ preventScroll: true })
+            resultsRef.current.scrollIntoView({ block: 'start' })
+          }}
+        />
+
+        <div className="grid grid-cols-[auto_auto] items-center justify-start gap-x-4 gap-y-2 text-sm empty:hidden sm:flex sm:flex-wrap sm:gap-x-6 xl:grid xl:justify-end xl:gap-x-8">
+          {recruitingTrials.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-3 w-3 shrink-0">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+              </span>
+              <span className="font-medium">{recruitingTrials.length} recruiting</span>
+            </div>
+          )}
+          {comingSoonTrials.length > 0 && (
             <div className="flex items-center gap-2 text-gray-600">
               <span className="h-3 w-3 rounded-full bg-amber-400 flex-shrink-0" />
-              <span className="whitespace-nowrap">{comingSoonCount} coming soon</span>
+              <span>{comingSoonTrials.length} coming soon</span>
             </div>
           )}
-          {activeNotRecruitingCount > 0 && (
+          {activeNotRecruitingTrials.length > 0 && (
             <div className="flex items-center gap-2 text-gray-600">
               <span className="h-3 w-3 rounded-full bg-purple flex-shrink-0" />
-              <span className="whitespace-nowrap">{activeNotRecruitingCount} active, not recruiting</span>
+              <span>{activeNotRecruitingTrials.length} active, not recruiting</span>
             </div>
           )}
-        </div>
-
-        {/* Search bar */}
-        <div className="relative w-full md:w-[576px] md:ml-auto flex-shrink-0">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <svg 
-              className="h-4 w-4 text-gray-400" 
-              fill="none" 
-              viewBox="0 0 24 24" 
-              stroke="currentColor"
-            >
-              <path 
-                strokeLinecap="round" 
-                strokeLinejoin="round" 
-                strokeWidth={2} 
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" 
-              />
-            </svg>
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search studies..."
-            className="block w-full pl-11 pr-10 py-2 border border-gray-200 rounded-lg bg-white text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple/20 focus:border-purple transition-colors"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+          {completedTrials.length > 0 && (
+            <div className="flex items-center gap-2 text-gray-600">
+              <span className="h-3 w-3 rounded-full bg-gray-400 shrink-0" />
+              <span>{completedTrials.length} completed</span>
+            </div>
           )}
         </div>
       </div>
@@ -259,34 +298,35 @@ export default function TrialsClient({ allTrials, areas }) {
         </div>
       )}
 
-      {/* Active filters indicator */}
-      {(selectedArea || searchQuery) && (
-        <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-gray-500">
-            Showing {trials.length} {trials.length === 1 ? 'study' : 'studies'}
-            {selectedArea && (
-              <> in <span className="font-medium text-gray-900">
-                {selectedAreaLabel}
-              </span></>
-            )}
-            {searchQuery && (
-              <> matching &quot;<span className="font-medium text-gray-900">{searchQuery}</span>&quot;</>
-            )}
-          </span>
-          {(selectedArea || searchQuery) && (
+      <section
+        ref={resultsRef}
+        aria-label="Study results"
+        tabIndex={-1}
+        className="scroll-mt-44 space-y-4 outline-none sm:scroll-mt-40 lg:scroll-mt-24"
+      >
+        {(selectedArea || searchQuery) && (
+          <div className="flex flex-wrap items-center gap-x-2 text-sm">
+            <span className="min-w-0 break-words text-gray-600">
+              Showing {trials.length} {trials.length === 1 ? 'study' : 'studies'}
+              {selectedArea && (
+                <> in <span className="font-medium text-gray-900">
+                  {selectedAreaLabel}
+                </span></>
+              )}
+              {searchQuery && (
+                <> matching &quot;<span className="font-medium text-gray-900">{searchQuery}</span>&quot;</>
+              )}
+            </span>
             <button
               type="button"
               onClick={clearFilters}
-              className="text-purple hover:text-purple/80 font-medium"
+              className="min-h-11 font-medium text-purple hover:underline focus-visible:ring-2 focus-visible:ring-purple active:text-purple/80"
             >
               Clear {selectedArea && searchQuery ? 'all' : 'filter'}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* Study sections */}
-      <div className="space-y-4">
         <TrialSection 
           title="Currently Recruiting" 
           trials={recruitingTrials} 
@@ -315,7 +355,7 @@ export default function TrialsClient({ allTrials, areas }) {
           defaultOpen={false}
           dotColor="bg-gray-400"
         />
-      </div>
+      </section>
 
       {/* Empty state */}
       {trials.length === 0 && (
