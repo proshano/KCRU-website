@@ -18,6 +18,14 @@ const nextConfig = {
       }
     ]
   },
+  async headers() {
+    // These must stay crawlable so search engines see noindex, including on
+    // the Study Manager's redirect to /login and old outbound redirects.
+    return ['/trials/manage', '/login', '/go'].map(source => ({
+      source,
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex' }]
+    }))
+  },
   async rewrites() {
     return [
       {

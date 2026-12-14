@@ -11,7 +11,6 @@ export default function robots() {
         disallow: [
           '/admin',
           '/api',
-          '/trials/manage',
           '/trials/approvals',
           '/updates/admin',
           '/updates/manage',

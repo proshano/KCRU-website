@@ -4,9 +4,8 @@ import { memo, useCallback, useState, useMemo, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import AltmetricScript from '@/app/components/AltmetricScript'
-import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { getShareButtons, shareIcons } from '@/lib/sharing'
-import { findResearchersForPublication } from '@/lib/publicationUtils'
+import { findResearchersForPublication, getPublicationHref } from '@/lib/publicationUtils'
 import {
   findYearForPublicationHash,
   getPublicationAnchorId,
@@ -558,15 +557,10 @@ const YearBlock = memo(function YearBlock({
 })
 
 function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTagClick, activeFilter }) {
-  const shareButtons = getShareButtons(pub).map((btn) => ({
-    ...btn,
-    url: buildOutboundRedirectUrl(btn.url),
-  }))
+  const shareButtons = getShareButtons(pub)
   const matchedResearchers = findResearchersForPublication(pub, researchers, provenance)
   const hasAltmetricId = Boolean(pub?.doi || pub?.pmid)
   const showAltmetric = altmetricEnabled && hasAltmetricId
-  const rawPublicationHref = pub.url || (pub.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pub.pmid}/` : `https://doi.org/${pub.doi}`)
-  const publicationHref = buildOutboundRedirectUrl(rawPublicationHref)
 
   return (
     <article
@@ -577,7 +571,7 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
         <div className="flex-1 min-w-[240px] space-y-1">
           <h3 className="text-lg font-semibold leading-snug">
             <a
-              href={publicationHref}
+              href={getPublicationHref(pub)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#1a1a1a] hover:text-purple transition-colors"
@@ -597,7 +591,7 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
                 key={btn.platform}
                 href={btn.url}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="nofollow noopener noreferrer"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.08] bg-white text-purple hover:bg-purple/5 transition-colors"
                 aria-label={btn.ariaLabel}
               >

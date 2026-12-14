@@ -1,6 +1,10 @@
 import Link from 'next/link'
 
 export const revalidate = 3600
+export const metadata = {
+  title: 'Privacy',
+  alternates: { canonical: '/privacy' }
+}
 
 export default function PrivacyPage() {
   return (

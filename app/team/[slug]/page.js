@@ -1,7 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { avatarUrlFor, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
 import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
@@ -188,7 +187,7 @@ export default async function TeamMemberPage({ params }) {
               {profile.googleScholar && (
                 <a
                   className="text-purple hover:underline"
-                  href={buildOutboundRedirectUrl(profile.googleScholar)}
+                  href={profile.googleScholar}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -198,7 +197,7 @@ export default async function TeamMemberPage({ params }) {
               {profile.github && (
                 <a
                   className="text-purple hover:underline"
-                  href={buildOutboundRedirectUrl(profile.github)}
+                  href={profile.github}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -208,7 +207,7 @@ export default async function TeamMemberPage({ params }) {
               {profile.linkedin && (
                 <a
                   className="text-purple hover:underline"
-                  href={buildOutboundRedirectUrl(profile.linkedin)}
+                  href={profile.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -218,7 +217,7 @@ export default async function TeamMemberPage({ params }) {
               {profile.orcid && (
                 <a
                   className="text-purple hover:underline"
-                  href={buildOutboundRedirectUrl(`https://orcid.org/${profile.orcid.replace('https://orcid.org/', '')}`)}
+                  href={`https://orcid.org/${profile.orcid.replace('https://orcid.org/', '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -228,7 +227,7 @@ export default async function TeamMemberPage({ params }) {
               {profile.twitter && (
                 <a
                   className="text-purple hover:underline"
-                  href={buildOutboundRedirectUrl(`https://twitter.com/${profile.twitter.replace('@', '')}`)}
+                  href={`https://twitter.com/${profile.twitter.replace('@', '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

@@ -1,13 +1,14 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { buildOutboundRedirectUrl } from '@/lib/outboundLinks'
 import { ACTIVE_STUDY_STATUSES, avatarUrlFor, sanityFetch, queries, urlFor } from '@/lib/sanity'
 import { getHomepagePublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { getProvenanceIds, getPublicationKey } from '@/lib/publicationIdentity'
+import { getPublicationHref } from '@/lib/publicationUtils'
 import { listTeamInvestigators, resolveStudyTeams } from '@/lib/studyTeams'
 import FeaturedStudy from './components/FeaturedStudy'
 
 export const revalidate = 600
+export const metadata = { alternates: { canonical: '/' } }
 
 // The featured-study card is a client component, so only what it renders crosses to
 // the browser: lay summaries, full team objects and Sanity image objects stay on the server.
@@ -346,12 +347,10 @@ export default async function HomePage() {
             {[0, 1].map(loop => (
               tickerItems.map((pub, idx) => {
                 const investigatorsLabel = (pub.investigators || []).join(', ')
-                const rawPubUrl = pub?.url || (pub?.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pub.pmid}/` : '#')
-                const pubUrl = buildOutboundRedirectUrl(rawPubUrl)
                 return (
                   <a
                     key={`${loop}-${getPublicationKey(pub) || idx}`}
-                    href={pubUrl}
+                    href={getPublicationHref(pub)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="ticker-card"

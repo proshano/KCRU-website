@@ -48,6 +48,11 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 - Plus Jakarta Sans is self-hosted through `next/font/google` in `app/layout.js`, which defines `--font-plus-jakarta-sans` on `<html>`; `app/globals.css` and `tailwind.config.js` read the family from that variable. Do not reintroduce a Google Fonts `@import`.
 - React preloads every non-lazy `<img>` rendered in the shell, so below-the-fold images such as the home page affiliation logos carry `loading="lazy"`, the upload's pixel size as `width`/`height` (parsed from the asset reference) and a display-sized Sanity CDN URL rather than the original upload.
 
+## Search indexing
+
+- Public paper, profile, and share links go directly to their destinations. Use `getPublicationHref` for paper titles and `getShareButtons` for share actions. Keep `/go` and its host allowlist for old links only. Generating a local redirect for every paper and share action produced thousands of crawlable URLs.
+- `next.config.js` sends `X-Robots-Tag: noindex` on `/trials/manage`, its `/login` destination, and `/go`. Allow crawlers to read these responses in `app/robots.js`. Blocking the Study Manager in robots.txt left its URL indexed. Access still requires a coordinator session.
+
 ## Maintenance Mode
 
 - Settings live in Sanity (`siteSettings.maintenanceMode`) and are read via `lib/sanity/client.js`.
