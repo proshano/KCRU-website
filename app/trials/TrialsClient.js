@@ -32,6 +32,19 @@ function isModifiedClick(event) {
   )
 }
 
+function groupTrialsByStatus(trials) {
+  const groups = { recruiting: [], comingSoon: [], activeNotRecruiting: [], completed: [] }
+
+  for (const trial of trials) {
+    if (trial.status === 'recruiting') groups.recruiting.push(trial)
+    else if (trial.status === 'coming_soon') groups.comingSoon.push(trial)
+    else if (trial.status === 'active_not_recruiting' || trial.status === 'closed') groups.activeNotRecruiting.push(trial)
+    else if (trial.status === 'completed') groups.completed.push(trial)
+  }
+
+  return groups
+}
+
 function StudySearch({ query, onChange, resultCount, onViewResults }) {
   const inputRef = useRef(null)
   const countLabel = resultCount === 0
@@ -162,32 +175,12 @@ export default function TrialsClient({ allTrials, areas }) {
     return areaFilteredTrials.filter((trial) => matchesTrialSearch(trial, searchWords))
   }, [areaFilteredTrials, searchQuery])
 
-  // Separate filtered trials by status in a single pass
-  const {
-    recruitingTrials,
-    comingSoonTrials,
-    activeNotRecruitingTrials,
-    completedTrials,
-  } = useMemo(() => {
-    const recruiting = []
-    const comingSoon = []
-    const activeNotRecruiting = []
-    const completed = []
-
-    for (const t of trials) {
-      if (t.status === 'recruiting') recruiting.push(t)
-      else if (t.status === 'coming_soon') comingSoon.push(t)
-      else if (t.status === 'active_not_recruiting' || t.status === 'closed') activeNotRecruiting.push(t)
-      else if (t.status === 'completed') completed.push(t)
-    }
-
-    return {
-      recruitingTrials: recruiting,
-      comingSoonTrials: comingSoon,
-      activeNotRecruitingTrials: activeNotRecruiting,
-      completedTrials: completed,
-    }
-  }, [trials])
+  // The status summary always describes the full list, even when filters are active.
+  const allByStatus = useMemo(() => groupTrialsByStatus(allTrials), [allTrials])
+  const resultsByStatus = useMemo(
+    () => trials === allTrials ? allByStatus : groupTrialsByStatus(trials),
+    [trials, allTrials, allByStatus]
+  )
 
   const visibleAreas = useMemo(
     () => areas.filter((a) => a.trialCount > 0),
@@ -218,31 +211,31 @@ export default function TrialsClient({ allTrials, areas }) {
         />
 
         <div className="grid grid-cols-[auto_auto] items-center justify-start gap-x-4 gap-y-2 text-sm empty:hidden sm:flex sm:flex-wrap sm:gap-x-6 xl:grid xl:justify-end xl:gap-x-8">
-          {recruitingTrials.length > 0 && (
+          {allByStatus.recruiting.length > 0 && (
             <div className="flex items-center gap-2">
               <span className="relative flex h-3 w-3 shrink-0">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
                 <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
               </span>
-              <span className="font-medium">{recruitingTrials.length} recruiting</span>
+              <span className="font-medium">{allByStatus.recruiting.length} recruiting</span>
             </div>
           )}
-          {comingSoonTrials.length > 0 && (
+          {allByStatus.comingSoon.length > 0 && (
             <div className="flex items-center gap-2 text-gray-600">
               <span className="h-3 w-3 rounded-full bg-amber-400 flex-shrink-0" />
-              <span>{comingSoonTrials.length} coming soon</span>
+              <span>{allByStatus.comingSoon.length} coming soon</span>
             </div>
           )}
-          {activeNotRecruitingTrials.length > 0 && (
+          {allByStatus.activeNotRecruiting.length > 0 && (
             <div className="flex items-center gap-2 text-gray-600">
               <span className="h-3 w-3 rounded-full bg-purple flex-shrink-0" />
-              <span>{activeNotRecruitingTrials.length} active, not recruiting</span>
+              <span>{allByStatus.activeNotRecruiting.length} active, not recruiting</span>
             </div>
           )}
-          {completedTrials.length > 0 && (
+          {allByStatus.completed.length > 0 && (
             <div className="flex items-center gap-2 text-gray-600">
               <span className="h-3 w-3 rounded-full bg-gray-400 shrink-0" />
-              <span>{completedTrials.length} completed</span>
+              <span>{allByStatus.completed.length} completed</span>
             </div>
           )}
         </div>
@@ -329,14 +322,14 @@ export default function TrialsClient({ allTrials, areas }) {
 
         <TrialSection 
           title="Currently Recruiting" 
-          trials={recruitingTrials} 
+          trials={resultsByStatus.recruiting}
           defaultOpen={true}
           dotColor="bg-emerald-500"
         />
 
         <TrialSection 
           title="Coming Soon" 
-          trials={comingSoonTrials} 
+          trials={resultsByStatus.comingSoon}
           defaultOpen={true}
           dotColor="bg-amber-400"
         />
@@ -344,14 +337,14 @@ export default function TrialsClient({ allTrials, areas }) {
         <TrialSection 
           title="Active, Not Recruiting" 
           subtitle="These studies are ongoing but no longer accepting new participants."
-          trials={activeNotRecruitingTrials} 
+          trials={resultsByStatus.activeNotRecruiting}
           defaultOpen={true}
           dotColor="bg-purple"
         />
 
         <TrialSection 
           title="Completed" 
-          trials={completedTrials} 
+          trials={resultsByStatus.completed}
           defaultOpen={false}
           dotColor="bg-gray-400"
         />
