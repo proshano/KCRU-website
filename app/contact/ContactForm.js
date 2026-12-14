@@ -9,6 +9,60 @@ function isValidEmail(value) {
 }
 
 export default function ContactForm({ options = [], recaptchaSiteKey }) {
+  const [confirmation, setConfirmation] = useState(null)
+  const confirmationRef = useRef(null)
+
+  useEffect(() => {
+    if (!confirmation) return
+    confirmationRef.current.focus({ preventScroll: true })
+    confirmationRef.current.scrollIntoView({ block: 'center' })
+  }, [confirmation])
+
+  if (!confirmation) {
+    return <MessageForm options={options} recaptchaSiteKey={recaptchaSiteKey} onSuccess={setConfirmation} />
+  }
+
+  return (
+    <div className="flex items-start gap-3 bg-white border border-black/[0.06] p-6 shadow-sm">
+      <svg
+        aria-hidden="true"
+        className="mt-0.5 h-6 w-6 shrink-0 text-green-800"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path d="m7.5 12 3 3 6-6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div className="min-w-0 space-y-3">
+        <div ref={confirmationRef} role="status" tabIndex={-1} className="outline-none">
+          <h2 className="text-lg font-semibold text-green-800">{confirmation.message}</h2>
+          {confirmation.includedCV && <p className="mt-1 text-[#555]">Your CV was included.</p>}
+        </div>
+        {confirmation.oceanUrl && (
+          <a
+            href={confirmation.oceanUrl}
+            className="inline-flex items-center gap-2 rounded-md bg-purple px-3 py-2 text-sm font-semibold text-white"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Go to OceanMD
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={() => setConfirmation(null)}
+          className="block py-1 text-left text-sm font-semibold text-purple underline underline-offset-4 hover:text-purple/80"
+        >
+          Send another message
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MessageForm({ options, recaptchaSiteKey, onSuccess }) {
   const searchParams = useSearchParams()
   const initialReason = searchParams.get('reason') || ''
   
@@ -28,7 +82,7 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
   const [attachment, setAttachment] = useState(null)
   const [honeypot, setHoneypot] = useState('')
   const [loading, setLoading] = useState(false)
-  const [status, setStatus] = useState({ type: 'idle', message: '' })
+  const [error, setError] = useState('')
   const [captchaReady, setCaptchaReady] = useState(!recaptchaSiteKey)
   const startTimeRef = useRef(Date.now())
 
@@ -46,14 +100,6 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
   const messagePlaceholder =
     selectedOption?.messagePlaceholder ||
     'Add a short note so we can route this quickly.'
-
-  const successMessage =
-    status.type === 'success'
-      ? status.message ||
-        (selectedOption?.showOceanLink
-          ? 'Thanks — please use the referral link below.'
-          : 'Thanks for reaching out. We will respond soon.')
-      : ''
 
   const handleChange = (field) => (event) => {
     setForm((prev) => ({ ...prev, [field]: event.target.value }))
@@ -97,23 +143,24 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
       return
     }
     if (file.type !== 'application/pdf') {
-      setStatus({ type: 'error', message: 'Only PDF files are accepted.' })
+      setError('Only PDF files are accepted.')
       setAttachment(null)
       return
     }
     const maxBytes = 6 * 1024 * 1024
     if (file.size > maxBytes) {
-      setStatus({ type: 'error', message: 'File must be under 6MB.' })
+      setError('File must be under 6MB.')
       setAttachment(null)
       return
     }
-    setStatus({ type: 'idle', message: '' })
+    setError('')
     setAttachment(file)
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
-    setStatus({ type: 'idle', message: '' })
+    if (loading) return
+    setError('')
 
     const name = form.name.trim()
     const email = form.email.trim()
@@ -124,17 +171,17 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
     }
 
     if (!name || !email || !form.reasonKey || !currentOption) {
-      setStatus({ type: 'error', message: 'Please complete the required fields.' })
+      setError('Please complete the required fields.')
       return
     }
 
     if (!isValidEmail(email)) {
-      setStatus({ type: 'error', message: 'Please enter a valid email address.' })
+      setError('Please enter a valid email address.')
       return
     }
 
     if (currentOption && !currentOption.showOceanLink && !message) {
-      setStatus({ type: 'error', message: 'Please include a brief message.' })
+      setError('Please include a brief message.')
       return
     }
 
@@ -173,23 +220,15 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
         throw new Error(data?.error || 'Unable to submit right now.')
       }
 
-      setStatus({
-        type: 'success',
-        message: data.successMessage,
-        showOceanLink: data.showOceanLink,
-        oceanUrl: data.oceanUrl
+      onSuccess({
+        message: data.successMessage || (data.showOceanLink
+          ? 'Thanks — please use the referral link below.'
+          : 'Message sent successfully.'),
+        includedCV: Boolean(attachmentPayload),
+        oceanUrl: data.showOceanLink ? data.oceanUrl : null
       })
-
-      setForm((prev) => ({
-        ...prev,
-        name,
-        email,
-        message: requiresMessage ? '' : prev.message
-      }))
-      setAttachment(null)
-    } catch (error) {
-      setStatus({ type: 'error', message: error.message || 'Unable to submit right now.' })
-    } finally {
+    } catch (err) {
+      setError(err.message || 'Unable to submit right now.')
       setLoading(false)
     }
   }
@@ -275,16 +314,6 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
                 <p className="mt-1 text-[#555]">
                   clinical referrals coming soon. To refer a patient for individual studies, please see the Studies page.
                 </p>
-                {status?.oceanUrl && (
-                  <a
-                    href={status.oceanUrl}
-                    className="mt-3 inline-flex items-center gap-2 text-purple font-semibold underline underline-offset-2"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open referral link
-                  </a>
-                )}
               </div>
             ) : (
               <textarea
@@ -330,25 +359,9 @@ export default function ContactForm({ options = [], recaptchaSiteKey }) {
           </label>
         </div>
 
-        {status.type === 'error' && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {status.message}
-          </div>
-        )}
-
-        {status.type === 'success' && (
-          <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800 space-y-2">
-            <p className="font-semibold">{successMessage}</p>
-            {status.showOceanLink && status.oceanUrl && (
-              <a
-                href={status.oceanUrl}
-                className="inline-flex items-center gap-2 rounded-md bg-purple px-3 py-2 text-sm font-semibold text-white"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Go to OceanMD
-              </a>
-            )}
+        {error && (
+          <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
           </div>
         )}
 
