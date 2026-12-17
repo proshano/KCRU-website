@@ -8,6 +8,7 @@ import {
   TOPIC_TAGS,
   applyClassificationPrecedence,
   enforceCanonicalCategories,
+  namesDialysisModality,
 } from '../lib/classificationTaxonomy.js'
 
 test('taxonomy axes expose every canonical tag exactly once', () => {
@@ -73,4 +74,50 @@ test('precedence treats survey research as an observational design', () => {
   })
   assert.deepEqual(result.studyDesign, ['Qualitative Study', 'Observational Study'])
   assert.deepEqual(result.methodologicalFocus, ['Survey Research'])
+})
+
+test('namesDialysisModality reads the modality from the paper text', () => {
+  assert.equal(namesDialysisModality('Patients With Kidney Failure Treated With Maintenance Dialysis'), false)
+  assert.equal(namesDialysisModality('Dialysis patients receiving anti-PD-1 therapy'), false)
+  assert.equal(namesDialysisModality(''), false)
+  assert.equal(namesDialysisModality('Personalised cooler dialysate for patients receiving maintenance haemodialysis'), true)
+  assert.equal(namesDialysisModality('Online hemodiafiltration and mortality'), true)
+  assert.equal(namesDialysisModality('Technique survival on Peritoneal Dialysis'), true)
+  assert.equal(namesDialysisModality('Outcomes in hemodialyzed patients'), true)
+  assert.equal(namesDialysisModality('Patients en hémodialyse ou en dialyse péritonéale'), true)
+  // Meeting abstracts use the abbreviations without spelling them out.
+  assert.equal(namesDialysisModality('Objective tolerability of HD in the most challenging patients'), true)
+  assert.equal(namesDialysisModality('The AWAK PD is a wearable sorbent-based device'), true)
+  assert.equal(namesDialysisModality('Dialysis patients receiving PD-L1 inhibitors'), false)
+})
+
+test('precedence gives both dialysis tags when the paper names no modality', () => {
+  const unnamed = { dialysisModalityNamed: false }
+  assert.deepEqual(
+    applyClassificationPrecedence({ topics: ['Hemodialysis', 'Bone Health'] }, unnamed).topics,
+    ['Hemodialysis', 'Bone Health', 'Peritoneal Dialysis']
+  )
+  assert.deepEqual(
+    applyClassificationPrecedence({ topics: ['Peritoneal Dialysis'] }, unnamed).topics,
+    ['Peritoneal Dialysis', 'Hemodialysis']
+  )
+  // The pair replaces general CKD like any modality tag.
+  assert.deepEqual(
+    applyClassificationPrecedence({ topics: ['Chronic Kidney Disease', 'Hemodialysis'] }, unnamed).topics,
+    ['Hemodialysis', 'Peritoneal Dialysis']
+  )
+})
+
+test('precedence never creates a dialysis tag and leaves a named modality alone', () => {
+  // "Not on dialysis" and dialysis-treated acute kidney injury score neither tag: still neither.
+  assert.deepEqual(
+    applyClassificationPrecedence({ topics: ['Acute Kidney Injury', 'Health Systems'] }, { dialysisModalityNamed: false }).topics,
+    ['Acute Kidney Injury', 'Health Systems']
+  )
+  assert.deepEqual(
+    applyClassificationPrecedence({ topics: ['Hemodialysis'] }, { dialysisModalityNamed: true }).topics,
+    ['Hemodialysis']
+  )
+  // Without the paper's text the rule is skipped, as on evaluation runs stored before it.
+  assert.deepEqual(applyClassificationPrecedence({ topics: ['Hemodialysis'] }).topics, ['Hemodialysis'])
 })

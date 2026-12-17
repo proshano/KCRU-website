@@ -57,6 +57,20 @@ test('comparePaper folds the publication-type exclusion into the Jev side', () =
   assert.equal(comparison.exclude.exact, true)
 })
 
+test('comparePaper re-cuts with the modality rule only when the run recorded it', () => {
+  const thresholds = { topics: 0.5, studyDesign: 0.5, methodologicalFocus: 0.5, exclude: 0.5 }
+  const unnamed = paper('1', {}, ['Hemodialysis'])
+  unnamed.jev.dialysisModalityNamed = false
+  assert.deepEqual(comparePaper(unnamed, thresholds).axes.topics.jev, ['Hemodialysis', 'Peritoneal Dialysis'])
+
+  const named = paper('2', {}, ['Hemodialysis'])
+  named.jev.dialysisModalityNamed = true
+  assert.deepEqual(comparePaper(named, thresholds).axes.topics.jev, ['Hemodialysis'])
+
+  // A run stored before the rule has no flag and re-cuts as it always did.
+  assert.deepEqual(comparePaper(paper('3', {}, ['Hemodialysis']), thresholds).axes.topics.jev, ['Hemodialysis'])
+})
+
 test('computeEvalMetrics scores axes, tags and usage and responds to thresholds', () => {
   const papers = [
     paper('1', { topics: ['Hemodialysis'], studyDesign: ['Observational Study'] }, ['Hemodialysis', 'Observational Study']),
@@ -156,7 +170,7 @@ test('runClassificationEval classifies the sample, records both sides and stores
   }
   const cache = {
     publications: [
-      { pmid: '10', title: 'Home dialysis outcomes', year: 2026, abstract: 'x'.repeat(100), topics: ['Hemodialysis'], studyDesign: ['Observational Study'], methodologicalFocus: [] },
+      { pmid: '10', title: 'Home hemodialysis outcomes', year: 2026, abstract: 'x'.repeat(100), topics: ['Hemodialysis'], studyDesign: ['Observational Study'], methodologicalFocus: [] },
       { pmid: '11', title: 'Correction: something', year: 2026, abstract: 'x'.repeat(100), publicationTypes: ['Published Erratum'], topics: [], studyDesign: [], methodologicalFocus: [], exclude: true },
       { pmid: '12', title: 'Glomerular study', year: 2026, abstract: 'x'.repeat(100), topics: ['Glomerular Disease'], studyDesign: ['Interventional Study'], methodologicalFocus: [] },
     ],
@@ -188,6 +202,9 @@ test('runClassificationEval classifies the sample, records both sides and stores
 
     const byPmid = Object.fromEntries(run.papers.map((entry) => [entry.pmid, entry]))
     assert.deepEqual(byPmid['10'].jev.topics, ['Hemodialysis'])
+    // Stored so the page re-cuts with the modality rule: the title names hemodialysis; the glomerular paper names none.
+    assert.equal(byPmid['10'].jev.dialysisModalityNamed, true)
+    assert.equal(byPmid['12'].jev.dialysisModalityNamed, false)
     assert.deepEqual(byPmid['10'].jev.studyDesign, ['Observational Study'])
     assert.equal(byPmid['10'].jev.probabilities.length, Object.keys(index).length)
     assert.ok(byPmid['10'].jev.probabilities.every((row) => row._key))
@@ -241,7 +258,7 @@ test('runClassificationEval starts from the production thresholds stored in Sani
   }
   const cache = {
     publications: [
-      { pmid: '20', title: 'Dialysis', year: 2026, abstract: 'x'.repeat(100), topics: ['Hemodialysis'], studyDesign: [], methodologicalFocus: [] },
+      { pmid: '20', title: 'Hemodialysis', year: 2026, abstract: 'x'.repeat(100), topics: ['Hemodialysis'], studyDesign: [], methodologicalFocus: [] },
     ],
   }
   const saved = process.env.TYPESAFE_API_KEY

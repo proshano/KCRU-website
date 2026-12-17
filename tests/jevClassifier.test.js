@@ -220,6 +220,47 @@ test('classifyPublicationWithJev cuts probabilities at thresholds and applies pr
   })
 })
 
+test('classifyPublicationWithJev pairs the dialysis tags only when the paper names no modality', async () => {
+  const { index } = buildJevQuestions()
+  const answering = (probabilityByTag) => async (url, init) => {
+    const answers = {}
+    for (const name of Object.keys(JSON.parse(init.body).questions)) {
+      answers[name] = { type: 'noul', noul: probabilityByTag[index[name].tag] ?? 0.05 }
+    }
+    return new Response(JSON.stringify({ model: 'jev-1.13', answers }), { status: 200 })
+  }
+  const thresholds = { topics: 0.7 }
+  await withEnv({ ...CLEAN_ENV, TYPESAFE_API_KEY: 'k' }, async () => {
+    // Hemodialysis clears the cut-off; Peritoneal Dialysis, never mentioned, sits just under it.
+    const fetchImpl = answering({ Hemodialysis: 0.86, 'Peritoneal Dialysis': 0.69 })
+    const unnamed = await classifyPublicationWithJev(
+      {
+        title: 'A Randomized Exercise Feasibility Trial for Patients With Kidney Failure Treated With Maintenance Dialysis',
+        abstract: 'Adult patients with kidney failure treated with maintenance dialysis for at least 6 months.',
+        // Generated text does not count as the paper naming a modality.
+        laySummary: 'Adults receiving hemodialysis were given a walking plan.',
+      },
+      { fetch: fetchImpl, thresholds }
+    )
+    assert.equal(unnamed.dialysisModalityNamed, false)
+    assert.deepEqual(unnamed.topics, ['Hemodialysis', 'Peritoneal Dialysis'])
+
+    const named = await classifyPublicationWithJev(
+      { title: 'Cooler dialysate for patients receiving maintenance haemodialysis', abstract: 'A cluster-randomised trial.' },
+      { fetch: fetchImpl, thresholds }
+    )
+    assert.equal(named.dialysisModalityNamed, true)
+    assert.deepEqual(named.topics, ['Hemodialysis'])
+
+    const notOnDialysis = await classifyPublicationWithJev(
+      { title: 'Outcomes in advanced chronic kidney disease not on dialysis', abstract: 'Patients receiving maintenance dialysis were excluded.' },
+      { fetch: answering({ 'Chronic Kidney Disease': 0.9, Hemodialysis: 0.3 }), thresholds }
+    )
+    assert.equal(notOnDialysis.dialysisModalityNamed, false)
+    assert.deepEqual(notOnDialysis.topics, ['Chronic Kidney Disease'])
+  })
+})
+
 test('classifyPublicationWithJev rejects an incomplete answer set', async () => {
   const fetchImpl = async () =>
     new Response(JSON.stringify({ answers: { exclude: { type: 'noul', noul: 0.01 } } }), { status: 200 })

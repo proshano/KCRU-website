@@ -138,6 +138,12 @@ const classificationEvalRun = {
                 { name: 'outputTokens', title: 'Output Tokens', type: 'number' },
                 { name: 'error', title: 'Error', type: 'text', rows: 2 },
                 {
+                  name: 'dialysisModalityNamed',
+                  title: 'Names a Dialysis Modality',
+                  type: 'boolean',
+                  description: 'False when the title and abstract say only "dialysis"; such a paper gets both dialysis tags or neither.',
+                },
+                {
                   name: 'probabilities',
                   title: 'Per-tag Probabilities',
                   type: 'array',

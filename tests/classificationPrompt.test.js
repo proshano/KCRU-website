@@ -32,3 +32,14 @@ test('classification prompt does not use commentary as the fallback for missing 
   assert.match(DEFAULT_CLASSIFICATION_PROMPT, /\*\*Do NOT use\*\* merely because PubMed has no abstract/i)
   assert.match(DEFAULT_CLASSIFICATION_PROMPT, /Use an empty `study_design` array when no study-design tag fits/)
 })
+
+test('classification prompt gives both dialysis tags to a paper that names no modality', () => {
+  for (const tag of ['Hemodialysis', 'Peritoneal Dialysis']) {
+    const row = DEFAULT_CLASSIFICATION_PROMPT.split('\n').find((line) => line.startsWith(`| **${tag}** |`))
+    assert.match(row, /\*\*Modality not named:\*\* a paper about people receiving maintenance \(chronic\) dialysis/)
+    assert.match(row, /is treated as covering both modalities/)
+    assert.match(row, /an exclusion criterion \(such as "not on dialysis"\)/)
+  }
+  assert.match(DEFAULT_CLASSIFICATION_PROMPT, /\*\*Modality not named\*\*: .* assign both "Hemodialysis" and "Peritoneal Dialysis"/)
+  assert.doesNotMatch(DEFAULT_CLASSIFICATION_PROMPT, /says only "dialysis" without naming the modality/)
+})
