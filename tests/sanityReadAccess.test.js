@@ -150,7 +150,7 @@ test('every workflow that passes the write token to a script also passes the rea
       const source = readFileSync(join(dir, name), 'utf8')
       const writes = (source.match(/^\s*SANITY_API_TOKEN: \$\{\{ secrets\.SANITY_API_TOKEN \}\}/gm) || []).length
       const reads = (source.match(/^\s*SANITY_API_READ_TOKEN: \$\{\{ secrets\.SANITY_API_READ_TOKEN \}\}/gm) || []).length
-      return writes !== reads
+      return writes > reads
     })
   assert.deepEqual(offenders, [])
 })

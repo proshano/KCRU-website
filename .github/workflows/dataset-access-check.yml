@@ -1,0 +1,46 @@
+name: Dataset Access Check
+
+# Confirms that nothing in the Sanity dataset can be read without a token, and
+# that the read token in this repository's secrets works. It asks for counts
+# only: no document is fetched or printed.
+#
+# Sanity switches a private dataset back to public when the project leaves its
+# paid plan, and nothing else would report that. The Monday run is paused until
+# the repository variable is set:
+#
+#   gh variable set DATASET_ACCESS_CHECK_ENABLED --body true
+#
+# Anything other than "true" leaves the schedule paused. Manual runs ignore it.
+
+on:
+  schedule:
+    - cron: "30 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.DATASET_ACCESS_CHECK_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check that the dataset is private and the server can read it
+        env:
+          NEXT_PUBLIC_SANITY_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_SANITY_PROJECT_ID }}
+          NEXT_PUBLIC_SANITY_DATASET: ${{ secrets.NEXT_PUBLIC_SANITY_DATASET }}
+          SANITY_API_READ_TOKEN: ${{ secrets.SANITY_API_READ_TOKEN }}
+        run: npm run check:dataset-access -- --expect=private
