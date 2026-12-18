@@ -180,6 +180,15 @@ test('pages and the publication refresh stop when the dataset cannot be read', (
   assert.equal((read('app/layout.js').match(/assertSiteSettingsLoaded\(await sanityFetch\(queries\.publicSiteSettings\)\)/g) || []).length, 2)
 })
 
+test('a signed-in admin can see whether the deployment carries the read token', () => {
+  // Both answers of /api/admin/access (Microsoft session and bearer session) report it,
+  // as a boolean only, and only after the access checks.
+  const source = read('app/api/admin/access/route.js')
+  assert.equal((source.match(/datasetReadToken: datasetReadToken\(\)/g) || []).length, 2)
+  assert.match(source, /return Boolean\(resolveSanityReadToken\(\)\)/)
+  assert.ok(source.indexOf('Not authorized for admin access.') < source.indexOf('datasetReadToken: datasetReadToken()'))
+})
+
 test('the access check covers real record types and builds count-only queries', () => {
   for (const type of PRIVATE_RECORD_TYPES) {
     assert.ok(existsSync(join(ROOT, 'sanity', 'schemas', `${type}.js`)), `${type} has a schema`)
