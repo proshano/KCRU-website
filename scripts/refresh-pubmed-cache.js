@@ -1,5 +1,6 @@
 import { resolvePublicationClassificationSettings } from '../lib/classificationSettings.js'
 import { sanityFetch, queries } from '../lib/sanity.js'
+import { assertSiteSettingsLoaded } from '../lib/sanityReadAccess.js'
 import { refreshPubmedCache } from '../lib/publications.js'
 
 const MAX_PER_RESEARCHER = Number(process.env.PUBMED_MAX_PER_RESEARCHER || 1000)
@@ -25,7 +26,9 @@ function hasConfiguredLlmAccess({ provider }) {
 
 async function main() {
   try {
-    const settings = (await sanityFetch(queries.siteSettings)) || {}
+    // A dataset this run cannot read looks empty, and a refresh that starts from no
+    // researchers and no cache would write that emptiness back. Stop first.
+    const settings = assertSiteSettingsLoaded(await sanityFetch(queries.siteSettings))
     const researchers = ((await sanityFetch(queries.allResearchers)) || []).map((r) => ({
       _id: r._id,
       name: r.name,

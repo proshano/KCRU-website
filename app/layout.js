@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Plus_Jakarta_Sans } from 'next/font/google'
 import { sanityFetch, queries } from '@/lib/sanity'
+import { assertSiteSettingsLoaded } from '@/lib/sanityReadAccess'
 import { buildOpenGraph, buildOpenGraphImage, buildTwitterMetadata, getMetadataBase, getSiteBaseUrl, normalizeDescription, resolveSiteDescription, resolveSiteTitle } from '@/lib/seo'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
@@ -43,8 +44,9 @@ function collectTopicKeywords(settings) {
 }
 
 export async function generateMetadata() {
-  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
-  const settings = settingsRaw || {}
+  // No Site Settings means the dataset could not be read (lib/sanityReadAccess.js).
+  // Failing here keeps the last good page instead of regenerating an empty one.
+  const settings = assertSiteSettingsLoaded(await sanityFetch(queries.publicSiteSettings))
   const siteTitle = resolveSiteTitle(settings)
   const siteDescription = normalizeDescription(resolveSiteDescription(settings))
   const keywords = collectTopicKeywords(settings)
@@ -88,8 +90,7 @@ const navRows = [
 ]
 
 export default async function RootLayout({ children }) {
-  const settingsRaw = await sanityFetch(queries.publicSiteSettings)
-  const settings = settingsRaw || {}
+  const settings = assertSiteSettingsLoaded(await sanityFetch(queries.publicSiteSettings))
   const digestPublicEnabled = isResearchDigestPublicEnabled(settings)
   const trialMatchingEnabled = isTrialMatchingAssistantEnabled(settings)
   const siteTitle = resolveSiteTitle(settings)

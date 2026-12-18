@@ -1490,6 +1490,7 @@ export const queries = {
 NEXT_PUBLIC_SANITY_PROJECT_ID=your_project_id
 NEXT_PUBLIC_SANITY_DATASET=production
 SANITY_API_TOKEN=your_write_token
+SANITY_API_READ_TOKEN=your_viewer_token   # server-side reads; required when the dataset is private
 
 # Email (Resend example)
 RESEND_API_KEY=re_xxxxxxxxxxxx

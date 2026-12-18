@@ -22,7 +22,9 @@
     "migrate:publication-attribution": "node --import ./scripts/_preload-env.js scripts/migrate-publication-attribution-reviews.js",
     "migrate:social-posts": "node --import ./scripts/_preload-env.js scripts/migrate-social-posts-to-available.js",
     "migrate:site-teams": "node --import ./scripts/_preload-env.js scripts/migrate-site-teams.js",
-    "sites": "node --import ./scripts/_preload-env.js scripts/sites.js"
+    "sites": "node --import ./scripts/_preload-env.js scripts/sites.js",
+    "check:dataset-access": "node --import ./scripts/_preload-env.js scripts/check-dataset-access.js",
+    "rotate:access-tokens": "node --import ./scripts/_preload-env.js scripts/rotate-access-tokens.js"
   },
   "keywords": [],
   "author": "",

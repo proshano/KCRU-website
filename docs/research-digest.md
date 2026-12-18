@@ -81,6 +81,7 @@ The import job requires:
 - `NEXT_PUBLIC_SANITY_PROJECT_ID`
 - `NEXT_PUBLIC_SANITY_DATASET`
 - `SANITY_API_TOKEN`
+- `SANITY_API_READ_TOKEN` (a Viewer token; required once the dataset is private)
 - A credential for the configured LLM provider
 - `PUBMED_API_KEY` when available
 
@@ -90,7 +91,7 @@ The send job requires:
 - `CRON_SECRET`
 - `RESEARCH_DIGEST_SEND_TOKEN` for manual workflow sends
 
-The deployed application also requires `SANITY_API_TOKEN` and `RESEND_API_KEY`.
+The deployed application also requires `SANITY_API_TOKEN`, `SANITY_API_READ_TOKEN` (once the dataset is private), and `RESEND_API_KEY`.
 
 ## Email
 
