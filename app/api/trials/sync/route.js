@@ -3,7 +3,6 @@ import { syncTrialData, fetchTrialFromCTGov } from '@/lib/trialSync'
 import { sanityFetch, queries } from '@/lib/sanity'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
 import { getScopedAdminSession } from '@/lib/adminSessions'
-import { getConfiguredAuthAccess } from '@/lib/configuredAuthAccess'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 
 // CORS headers for Sanity Studio
@@ -22,15 +21,6 @@ async function canGenerateSummary(request) {
 
   const token = extractBearerToken(request)
   if (!token) return false
-
-  const coordinator = await sanityFetch(
-    `*[_type == "studyCoordinatorSession" && token == $token && revoked != true][0]{ email, expiresAt }`,
-    { token }
-  )
-  if (coordinator?.email && (!coordinator.expiresAt || Date.parse(coordinator.expiresAt) >= Date.now())) {
-    const access = await getConfiguredAuthAccess(coordinator.email)
-    if (access.allowed && access.coordinator) return true
-  }
 
   const { session } = await getScopedAdminSession(token, { scope: 'approvals' })
   return Boolean(session)

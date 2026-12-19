@@ -41,17 +41,6 @@ function pickList(primary, fallback) {
   return normalizeList(fallback)
 }
 
-async function getCoordinatorSession(token) {
-  if (!token) return null
-  const session = await sanityFetch(
-    `*[_type == "studyCoordinatorSession" && token == $token][0]{ _id, email, expiresAt, revoked }`,
-    { token }
-  )
-  if (!session || session.revoked) return null
-  if (session.expiresAt && Date.parse(session.expiresAt) < Date.now()) return null
-  return session
-}
-
 async function getApprovalSession(token) {
   const { session } = await getScopedAdminSession(token, { scope: 'approvals' })
   return session
@@ -63,12 +52,8 @@ async function requireSession(request) {
     return null
   }
 
-  const token = extractBearerToken(request)
-  const [coordinator, approval] = await Promise.all([
-    getCoordinatorSession(token),
-    getApprovalSession(token),
-  ])
-  if (!coordinator && !approval) {
+  const approval = await getApprovalSession(extractBearerToken(request))
+  if (!approval) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401, headers: CORS_HEADERS })
   }
   return null

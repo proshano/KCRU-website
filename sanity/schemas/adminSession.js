@@ -1,3 +1,6 @@
+// Written by the site when it emails a study approval link (lib/adminSessionTokens.js).
+// Older records hold a `token` or `codeHash` instead of a `tokenHash`; the site no
+// longer reads those and they can be deleted.
 const adminSession = {
   name: 'adminSession',
   title: 'Admin Sessions',
@@ -9,9 +12,18 @@ const adminSession = {
       type: 'string'
     },
     {
+      name: 'tokenHash',
+      title: 'Token Hash',
+      type: 'string',
+      readOnly: true,
+      description: 'SHA-256 of the token in the approval link. The token itself is not stored.'
+    },
+    {
       name: 'token',
-      title: 'Token',
-      type: 'string'
+      title: 'Token (no longer used)',
+      type: 'string',
+      readOnly: true,
+      description: 'Only on older records. The site no longer accepts it.'
     },
     {
       name: 'codeHash',

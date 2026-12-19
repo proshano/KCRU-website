@@ -456,17 +456,6 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS })
 }
 
-async function getCoordinatorSession(token) {
-  if (!token) return null
-  const session = await sanityFetch(
-    `*[_type == "studyCoordinatorSession" && token == $token][0]{ _id, email, expiresAt, revoked }`,
-    { token }
-  )
-  if (!session || session.revoked) return null
-  if (session.expiresAt && Date.parse(session.expiresAt) < Date.now()) return null
-  return session
-}
-
 async function getManageSession(request) {
   const sessionAccess = await getSessionAccess()
   if (sessionAccess) {
@@ -479,11 +468,6 @@ async function getManageSession(request) {
   const token = extractBearerToken(request)
   if (!token) {
     return { session: null, error: 'Unauthorized', status: 401 }
-  }
-
-  const coordinator = await getCoordinatorSession(token)
-  if (coordinator) {
-    return { session: coordinator, status: 200 }
   }
 
   const { session, error, status } = await getScopedAdminSession(token, { scope: 'approvals' })
