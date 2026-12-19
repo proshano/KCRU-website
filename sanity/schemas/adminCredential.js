@@ -1,8 +1,11 @@
 import AdminPasswordInput from '../components/AdminPasswordInput'
 
+// Password sign-in has been removed; staff sign in with Microsoft. Nothing reads
+// this type any more. It stays registered so that an existing record can be opened
+// and deleted in Studio.
 const adminCredential = {
   name: 'adminCredential',
-  title: 'Admin Credentials',
+  title: 'Admin Credentials (no longer used)',
   type: 'document',
   fields: [
     {
@@ -16,7 +19,7 @@ const adminCredential = {
       name: 'passwordHash',
       title: 'Admin Password',
       type: 'string',
-      description: 'Set or replace the admin password hash for this email.',
+      description: 'No longer used. Password sign-in has been removed, so this record can be deleted.',
       components: {
         input: AdminPasswordInput
       }
