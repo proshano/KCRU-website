@@ -31,7 +31,13 @@ test('publication display does not pull in the refresh pipeline through shared h
 })
 
 test('public pages read publications through the display module', () => {
-  for (const file of ['app/page.js', 'app/publications/page.js', 'app/team/[slug]/page.js']) {
+  for (const file of [
+    'app/page.js',
+    'app/publications/page.js',
+    'app/team/[slug]/page.js',
+    'app/year-in-review/page.js',
+    'app/year-in-review/[year]/page.js',
+  ]) {
     const modules = imports(file)
     assert.ok(modules.some(name => /\/lib\/publicationsDisplay(?:\.js)?$/.test(name)), file)
     assert.ok(!modules.some(name => /\/lib\/publications(?:\.js)?$/.test(name)), file)

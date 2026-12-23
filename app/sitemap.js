@@ -1,6 +1,8 @@
 import { sanityFetch, queries } from '@/lib/sanity'
 import { isResearchDigestPublicEnabled } from '@/lib/researchDigestPublic'
 import { getSiteBaseUrl } from '@/lib/seo'
+import { getPublicationsSinceYear } from '@/lib/publicationsDisplay'
+import { listYearInReviewYears } from '@/lib/yearInReview'
 
 export const revalidate = 3600
 
@@ -9,6 +11,7 @@ const STATIC_ROUTES = [
   '/trials',
   '/team',
   '/publications',
+  '/year-in-review',
   '/research-digest',
   '/opportunities',
   '/news',
@@ -44,6 +47,8 @@ export default async function sitemap() {
   }))
   return [
     ...getStaticRoutes(settings).map(route => ({ url: `${baseUrl}${route}` })),
+    ...listYearInReviewYears({ sinceYear: getPublicationsSinceYear() })
+      .map(year => ({ url: `${baseUrl}/year-in-review/${year}` })),
     ...entries('team', researchers),
     ...entries('trials', trials),
     ...entries('news', news),

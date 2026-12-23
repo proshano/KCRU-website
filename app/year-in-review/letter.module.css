@@ -1,0 +1,136 @@
+/* The parts of the holiday letter that Tailwind cannot say: the sky that stays put while the
+   letter scrolls over it, and what waits for the storm to arrive (see stormEngine.js). */
+
+.letter {
+  background: #0d0720;
+  color: #ece6f7;
+}
+
+/* Taller than the smallest phone screen, so no gap opens when the address bar hides. */
+.sky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  background:
+    radial-gradient(70rem 50rem at 74% 34%, rgba(92, 58, 168, 0.55), transparent 70%),
+    radial-gradient(60rem 46rem at 12% 96%, rgba(38, 72, 138, 0.42), transparent 70%),
+    linear-gradient(#0d0720, #160c33 55%, #1c1040);
+}
+
+/* What falls in front of the cover: the closest snow, and the faces. */
+.front {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* First light, at the end of the longest night. */
+.dawn {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(80rem 34rem at 50% 108%, rgba(255, 196, 128, 0.75), rgba(232, 128, 122, 0.38) 45%, transparent 75%),
+    linear-gradient(transparent 20%, rgba(116, 74, 156, 0.55) 70%, rgba(214, 132, 142, 0.5));
+}
+
+.sky canvas,
+.front canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Labels come in once the flakes they name have landed. */
+.landed {
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.7s, translate 0.7s;
+}
+
+[data-settled] .landed {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.nudge {
+  animation: nudge 2.6s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    translate: 0 7px;
+  }
+}
+
+/* The great snowflake turns to ice when its 274 flakes have arrived. */
+.freeze {
+  opacity: 0;
+  scale: 0.985;
+  transition: opacity 0.6s, scale 0.6s;
+}
+
+[data-settled] .freeze {
+  opacity: 1;
+  scale: 1;
+  transition: opacity 2.4s 0.7s, scale 2.8s 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* A person's crystal grows from their portrait outward, as ice does. */
+.grow {
+  clip-path: circle(16% at 50% 50%);
+  transition: clip-path 1.9s cubic-bezier(0.25, 0.6, 0.2, 1);
+}
+
+[data-grown] .grow {
+  clip-path: circle(72% at 50% 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landed,
+  .freeze,
+  .grow {
+    transition: none;
+  }
+
+  .nudge {
+    animation: none;
+  }
+}
+
+/* On paper there is no storm: the letter is dark ink on white, and only the cover keeps the
+   night. */
+@media print {
+  .letter {
+    background: none;
+    color: #222;
+  }
+
+  .sky,
+  .front {
+    display: none;
+  }
+
+  .landed,
+  .freeze {
+    opacity: 1;
+  }
+
+  .grow {
+    clip-path: none;
+  }
+
+  .cover,
+  .plate {
+    background: #1b1038;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

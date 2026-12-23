@@ -51,6 +51,19 @@ a {
   color: inherit;
 }
 
+/* The holiday letter fills the screen, so the menu scrolls away with the top of it. */
+body:has([data-letter]) nav.sticky {
+  position: static;
+}
+
+@media print {
+  body:has([data-letter]) nav.sticky,
+  body:has([data-letter]) div:has(+ nav.sticky),
+  body:has([data-letter]) main + footer {
+    display: none;
+  }
+}
+
 /* Navigation link underline animation */
 .nav-link {
   position: relative;

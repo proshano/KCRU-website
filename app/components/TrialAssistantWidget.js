@@ -49,6 +49,8 @@ function writeLauncherPulseSuppressed() {
 
 function shouldHideWidget(pathname) {
   if (!pathname) return false
+  // The holiday letter is a full-screen scene for the investigators. The pages under it are not.
+  if (pathname === '/year-in-review') return true
   return HIDDEN_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 }
 
@@ -121,7 +123,7 @@ export default function TrialAssistantWidget() {
   return (
     <>
       {!isHidden && !isExpanded ? (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-[60] flex justify-center [left:max(0.75rem,env(safe-area-inset-left))] [right:max(0.75rem,env(safe-area-inset-right))] sm:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:left-auto sm:right-6 sm:justify-end">
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-[60] flex justify-center print:hidden [left:max(0.75rem,env(safe-area-inset-left))] [right:max(0.75rem,env(safe-area-inset-right))] sm:bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:left-auto sm:right-6 sm:justify-end">
           <button
             ref={launcherRef}
             type="button"

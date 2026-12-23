@@ -2,6 +2,8 @@ import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
 import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { pickProvenanceForPublications, buildPublicationBrowserRecords } from '@/lib/publicationUtils'
+import Link from 'next/link'
+import { yearInReviewLetter } from '@/lib/yearInReviewLetter'
 import PublicationsBrowser from './PublicationsBrowser'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 
@@ -103,6 +105,14 @@ export default async function PublicationsPage() {
         <p className="text-xs text-[#888] mt-2">
           {meta?.generatedAt ? `Updated ${formatGeneratedAt(meta.generatedAt)}` : 'Cache not yet generated'}
         </p>
+        {publications.length > 0 && (
+          <Link href="/year-in-review" prefetch={false} className="arrow-link text-[13px] mt-4 w-fit">
+            {yearInReviewLetter.name}: news from {yearInReviewLetter.fromYear} to {yearInReviewLetter.toYear}, and who wrote with whom
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </Link>
+        )}
       </header>
 
       {publications.length === 0 && (
