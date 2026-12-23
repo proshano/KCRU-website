@@ -128,6 +128,11 @@
   }
 }
 
+/* The button on the last snowflake, until the browser lets the page sound. */
+[data-sound] .ask {
+  display: none;
+}
+
 /* A person's crystal grows from their portrait outward, as ice does. */
 .grow {
   clip-path: circle(16% at 50% 50%);

@@ -9,6 +9,9 @@ import { buildScore } from './score'
 import { StormContext, useStorm } from './stormContext'
 import { createStorm } from './stormEngine'
 
+// What a browser takes for a press, which is what it asks for before it lets a page sound.
+const PRESSES = ['mousedown', 'touchend', 'pointerup', 'click', 'keydown']
+
 // American rules put a comma before the "and", as the rest of the site does.
 const NAMES = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' })
 
@@ -28,7 +31,13 @@ export default function Storm({ storm, photos, className = '', children }) {
 
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const chimes = createChimes(() => buildScore(storm.papers, storm.people.length).notes)
+    const quiet = () => PRESSES.forEach((press) => window.removeEventListener(press, chimes.unlock, true))
+    const chimes = createChimes(() => buildScore(storm.papers, storm.people.length).notes, () => {
+      quiet()
+      // Hides the button that asks for the press.
+      root.current?.setAttribute('data-sound', '')
+    })
+    PRESSES.forEach((press) => window.addEventListener(press, chimes.unlock, true))
     const created = createStorm({
       canvas: canvas.current,
       front: front.current,
@@ -40,9 +49,9 @@ export default function Storm({ storm, photos, className = '', children }) {
       onCatch: setCaught,
       onTouch: (paper, pressed) => {
         created.flash(paper, 0.8)
-        chimes.ring(storm.papers[paper].team, { pressed })
+        chimes.ring(storm.papers[paper].team, pressed)
       },
-      onOne: () => setTimeout(chimes.prepare, 300),
+      onOne: chimes.show,
     })
     engine.current = created
     const onKey = (event) => {
@@ -52,6 +61,7 @@ export default function Storm({ storm, photos, className = '', children }) {
     return () => {
       window.removeEventListener('keydown', onKey)
       created.stop()
+      quiet()
       chimes.stop()
       engine.current = null
     }

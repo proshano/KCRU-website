@@ -39,7 +39,8 @@ function newCanvas(size) {
 
 /**
  * `onCatch` gets the flake under the pointer. On the last snowflake `onTouch` gets the paper of
- * every flake that the pointer passes, and `onOne` is called when that snowflake forms.
+ * every flake that the pointer passes, and `onOne` hears whether
+ * that snowflake is on the screen.
  */
 export function createStorm({ canvas, front, dawn, root, crystals, papers, still, onCatch, onTouch, onOne }) {
   const ctx = canvas.getContext('2d')
@@ -285,7 +286,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
       element?.setAttribute('data-active', '')
       active = element
       arrived = 0
-      if (element?.dataset.formation === 'one') onOne()
+      onOne(element?.dataset.formation === 'one')
     }
     const goals = new Map(element ? layoutOf(element) : [])
     const claims = new Map()
