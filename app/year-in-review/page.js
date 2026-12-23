@@ -27,10 +27,6 @@ const HEADING = `${display.className} break-after-avoid text-balance text-[clamp
 const HELD = 'relative print:!h-auto'
 const HOLD = 'sticky top-0 flex min-h-[100svh] flex-col justify-center print:static print:min-h-0 print:py-6'
 
-// The stories told before the circle of faces, and between it and the subjects. Any other
-// comes after the subjects.
-const EARLY = ['trials', 'donors']
-const MIDDLE = ['genetics']
 // The stories told in words alone, without the snowflakes of their papers.
 const PLAIN = ['donors']
 
@@ -96,9 +92,6 @@ export default async function HolidayLetterPage() {
   const unitName = settings?.unitName || 'London Kidney Clinical Research'
   const news = copy.sections.find((section) => section.people.length > 0)
   const stories = copy.sections.filter((section) => section !== news)
-  const tell = (wanted) => stories.filter(({ id }) => wanted(id)).map((section) => (
-    <Story key={section.id} section={section} indexOf={indexOf} photoOf={photoOf} />
-  ))
 
   return (
     <article data-letter>
@@ -174,24 +167,8 @@ export default async function HolidayLetterPage() {
           </section>
         )}
 
-        {tell((id) => EARLY.includes(id))}
-
-        {/* Who with whom */}
-        {opening[1] && (
-          <section className="flex min-h-[100svh] items-center py-[12svh] print:min-h-0 print:py-6">
-            <div className={FRAME}>
-              <Together seats={seatPeople(storm)} period={`from ${span}`}>
-                <h2 className={HEADING}>We worked together, a lot.</h2>
-                <p className={`${PROSE} mt-7`}>{opening[1]}</p>
-              </Together>
-            </div>
-          </section>
-        )}
-
-        {tell((id) => MIDDLE.includes(id))}
-
         {/* What about */}
-        <section className={`${HELD} lg:h-[180svh]`}>
+        <section data-linger className={`${HELD} lg:h-[185svh]`}>
           <div data-formation="subjects" className={`${HOLD} ${FRAME} py-[5svh]`}>
             <div data-hush className="max-w-[60rem] xl:max-w-none">
               <h2 className={HEADING}>What the publications were about</h2>
@@ -211,7 +188,19 @@ export default async function HolidayLetterPage() {
           </div>
         </section>
 
-        {tell((id) => !EARLY.includes(id) && !MIDDLE.includes(id))}
+        {/* Who with whom */}
+        {opening[1] && (
+          <section data-linger className={`${HELD} lg:h-[150svh]`}>
+            <div className={`${HOLD} ${FRAME} py-[12svh]`}>
+              <Together seats={seatPeople(storm)} period={`from ${span}`}>
+                <h2 className={HEADING}>We worked together, a lot.</h2>
+                <p className={`${PROSE} mt-7`}>{opening[1]}</p>
+              </Together>
+            </div>
+          </section>
+        )}
+
+        {stories.map((section) => <Story key={section.id} section={section} indexOf={indexOf} photoOf={photoOf} />)}
 
         {/* Everyone */}
         {news && (
