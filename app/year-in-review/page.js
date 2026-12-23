@@ -218,12 +218,13 @@ export default async function HolidayLetterPage() {
         {/* All together */}
         <section className="relative h-[220svh] print:hidden" aria-hidden="true">
           {/* Room above for the small player, and below for the arrow. */}
-          <div className={`${HOLD} touch-pan-y pb-16 pt-20`}>
+          <div className={`${HOLD} touch-pan-y touch-pinch-zoom pb-16 pt-20`}>
             <div data-hush className={`${FRAME} pb-[2svh] text-center text-white`}>
               <p className={`${display.className} text-[clamp(1.9rem,3.6vw,3.2rem)] leading-tight`}>Touch the snowflakes</p>
               <p className="mt-1 text-pretty text-[17px] leading-snug sm:text-lg">Each one plays the notes of the people on that publication.</p>
             </div>
             <div data-formation="one" className="relative mx-auto w-[94vw] flex-1">
+              <div data-strum className={styles.strum} />
               {/* Any press on the page turns the sound on (Storm.js), so this only has to ask for one. */}
               <button type="button" tabIndex={-1} className={`${styles.ask} absolute left-1/2 top-1/2 inline-flex min-h-12 w-max -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center gap-3 whitespace-nowrap rounded-full bg-white px-6 text-[17px] font-semibold text-[#1b1038] shadow-2xl hover:bg-[#ffe3b3]`}>
                 <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6v4h2.5L8 13V3L4.5 6zM10.5 5.7a3.3 3.3 0 0 1 0 4.6M12.6 3.6a6.2 6.2 0 0 1 0 8.8" /></svg>

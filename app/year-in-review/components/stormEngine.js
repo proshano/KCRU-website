@@ -14,6 +14,8 @@ import { createIce, paintCrystal } from './ice'
 //                              The page draws the faces; the storm lights them from behind
 //   data-formation="subjects"  papers gather in the [data-subject] they belong to
 //   data-formation="one"       everything becomes one snowflake
+//   data-strum                 a finger that lands here on the settled snowflake plays in every
+//                              direction, and the page holds still (`.strum` in letter.module.css)
 //   data-hush                  snow behind this element is faint, so its text stays easy to read
 //
 // On the cover the closest snow falls in front of the page, on a second canvas.
@@ -589,6 +591,8 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
 
   // The flakes the pointer was on at its last move, so that each is touched once in passing.
   let under = new Set()
+  // The finger on the screen: where it landed, and whether it plays or may be scrolling.
+  let finger = null
 
   function touchAlong(x, y, gap) {
     if (active?.dataset.formation !== 'one') {
@@ -596,11 +600,12 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
       return
     }
     // A quick hand jumps from one event to the next, so everything on the line between them counts.
-    const from = gap < 120 ? pointer : { x, y }
+    // A finger never leaves the glass between two events, however long it rests.
+    const from = gap < 120 || finger ? pointer : { x, y }
     const dx = x - from.x
     const dy = y - from.y
-    // A finger that moves up or down is scrolling. One that moves sideways plays.
-    if (!pointer.mouse && Math.abs(dx) <= Math.abs(dy)) return
+    // Beside the snowflake, a finger that moves up or down is scrolling. One that moves sideways plays.
+    if (!pointer.mouse && !finger?.strums && Math.abs(dx) <= Math.abs(dy)) return
     const length = dx * dx + dy * dy
     const touched = []
     const now = new Set()
@@ -618,12 +623,35 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
 
   const isControl = (target) => target instanceof Element && target.closest('a, button, input, label, summary, [data-control]')
 
+  function onDown(event) {
+    if (event.pointerType === 'mouse' || !event.isPrimary) return
+    pointer.x = event.clientX - origin.x
+    pointer.y = event.clientY - origin.y
+    pointer.at = event.timeStamp
+    pointer.mouse = false
+    under.clear()
+    const strums = Boolean(active?.hasAttribute('data-settled') && event.target instanceof Element && event.target.closest('[data-strum]'))
+    finger = { x: pointer.x, y: pointer.y, moved: false, strums }
+  }
+
+  function onUp(event) {
+    if (event.isPrimary) finger = null
+  }
+
   function onMove(event) {
+    if (!event.isPrimary) return // a second finger, as in a pinch
     const x = event.clientX - origin.x
     const y = event.clientY - origin.y
     const now = event.timeStamp
     const gap = Math.max(8, now - pointer.at)
     pointer.mouse = event.pointerType === 'mouse'
+    if (finger && !finger.moved) {
+      // The tremble of a tap, which its click will play.
+      if (Math.hypot(x - finger.x, y - finger.y) < 8) return
+      finger.moved = true
+      // The card of an earlier tap covers part of the snowflake.
+      if (finger.strums) setCaught(null, false)
+    }
     touchAlong(x, y, gap)
     if (pointer.mouse && gap < 120 && !still) {
       // A quick hand stirs the snow it passes through.
@@ -707,7 +735,10 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
   observer.observe(canvas)
   observer.observe(root)
   window.addEventListener('scroll', onScroll, { passive: true })
+  root.addEventListener('pointerdown', onDown, { passive: true })
   root.addEventListener('pointermove', onMove, { passive: true })
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
   root.addEventListener('pointerleave', onLeave)
   root.addEventListener('click', onClick)
   // The numbers are spelled in the page's own typeface, so measure again once it has loaded.
@@ -739,7 +770,10 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
       frame = -1
       observer.disconnect()
       window.removeEventListener('scroll', onScroll)
+      root.removeEventListener('pointerdown', onDown)
       root.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
       root.removeEventListener('pointerleave', onLeave)
       root.removeEventListener('click', onClick)
       root.style.cursor = ''
