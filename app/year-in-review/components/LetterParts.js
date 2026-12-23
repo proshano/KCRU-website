@@ -133,12 +133,12 @@ export function Findings({ heading, findings, indexOf, photoOf, wide = false }) 
 }
 
 /** Everyone in turn: a portrait at the heart of a crystal, and a few sentences. */
-export function PeopleNews({ people, period }) {
+export function PeopleNews({ people }) {
   return (
     <ul className="mt-14 grid list-none gap-x-12 gap-y-20 p-0 md:grid-cols-2 xl:grid-cols-3 print:mt-6 print:grid-cols-3 print:gap-x-6 print:gap-y-7">
       {people.map((person) => (
         <li key={person.slug} id={`news-${person.slug}`} className="scroll-mt-10 break-inside-avoid">
-          <PersonCrystal slug={person.slug} period={period} fontClass={display.className} />
+          <PersonCrystal slug={person.slug} />
           <h3 className={`${display.className} mt-3 text-center text-[1.9rem] leading-tight text-white print:mt-1 print:text-lg print:text-[#1a1a1a]`}>
             <Link href={`/team/${person.slug}`} prefetch={false} target="_blank" className="hover:underline underline-offset-4 decoration-1">{person.name}</Link>
           </h3>

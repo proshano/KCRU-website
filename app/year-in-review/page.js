@@ -234,7 +234,7 @@ export default async function HolidayLetterPage() {
                 <h2 id={`letter-${news.id}`} className={HEADING}>{news.heading}</h2>
                 {news.paragraphs.map((paragraph, index) => <p key={index} className={`${PROSE} mt-6 max-w-[42rem]`}><Cited pieces={paragraph} /></p>)}
               </div>
-              <PeopleNews people={news.people} period={span} />
+              <PeopleNews people={news.people} />
             </div>
           </section>
         )}
