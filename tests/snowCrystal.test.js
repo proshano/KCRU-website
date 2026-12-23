@@ -74,12 +74,20 @@ test('everyone gets one seat in the circle', () => {
   assert.deepEqual(seatPeople(), [])
 })
 
-test('the great snowflake uses every flake once and has six equal arms', () => {
-  for (const count of [274, 270, 61, 7, 3]) {
-    const { points, radius } = buildGreatFlake(count, 600, 600)
-    assert.equal(points.length, count)
-    assert.ok(radius > 0)
-    for (const [x, y] of points) assert.ok(x >= 0 && x <= 600 && y >= 0 && y <= 600)
+test('the great snowflake uses every flake once, none over another, and has six equal arms', () => {
+  for (const [width, height] of [[600, 600], [1350, 850], [370, 790]]) {
+    for (const count of [330, 277, 270, 61, 7, 3, 1]) {
+      const { points, radius } = buildGreatFlake(count, width, height)
+      assert.equal(points.length, count)
+      points.forEach(([x, y], index) => {
+        assert.ok(x - radius > -0.01 && x + radius < width + 0.01, `${count} flakes leave the box sideways`)
+        assert.ok(y - radius > -0.01 && y + radius < height + 0.01, `${count} flakes leave the box`)
+        // The tips of two neighbors may meet.
+        for (const [otherX, otherY] of points.slice(index + 1)) {
+          assert.ok(Math.hypot(otherX - x, otherY - y) > radius * 1.7, `${count} flakes overlap`)
+        }
+      })
+    }
   }
   const arms = buildGreatFlake(270, 600, 600).points.map(([x, y]) => [x - 300, y - 300])
   const has = ([x, y]) => arms.some(([a, b]) => Math.hypot(a - x, b - y) < 0.01)

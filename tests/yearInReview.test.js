@@ -462,7 +462,7 @@ test('the letter follows the rules for its copy', () => {
 
   const people = letter.sections.flatMap((section) => section.people || [])
   const copy = [
-    letter.name, letter.title, letter.subtitle, letter.greeting, letter.intro, letter.signOff, ...letter.closing,
+    letter.name, letter.title, letter.subtitle, letter.greeting, letter.intro, letter.thanks, letter.signOff, ...letter.closing,
     ...letter.sections.flatMap((section) => [
       section.heading,
       ...(section.paragraphs || []),
@@ -475,8 +475,9 @@ test('the letter follows the rules for its copy', () => {
   for (const text of copy) {
     assert.ok(String(text).trim(), 'empty copy')
     assert.doesNotMatch(text, /[\u2013\u2014]/, `dash in: ${text}`)
-    // The letter is from us, so it says "we" and "us", and never how many of us there are.
-    assert.doesNotMatch(text, /\byou(?:rs?|rselves)?\b/i, `"you" in: ${text}`)
+    // The letter is from us, so it says "we" and "us", and never how many of us there are. It
+    // says "you" only to thank people.
+    assert.doesNotMatch(text.replace(/\bthank you\b/i, ''), /\byou(?:rs?|rselves)?\b/i, `"you" in: ${text}`)
     assert.doesNotMatch(text, /\b(?:the|all) [\w-]+ of us\b/i, `a count of us in: ${text}`)
     assert.doesNotMatch(
       text,

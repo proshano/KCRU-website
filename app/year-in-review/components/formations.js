@@ -1,4 +1,4 @@
-import { seededRandom, starReach } from '../../../lib/snowCrystal.js'
+import { seededRandom } from '../../../lib/snowCrystal.js'
 
 // The shapes the storm settles into. Each function returns points in CSS pixels from the top
 // left of a box, with the radius that suits a snowflake there.
@@ -94,6 +94,7 @@ export function fillNumber(text, count, width, height, font) {
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
+const SIN60 = Math.sqrt(3) / 2
 
 /** `count` points packed in a disc around the middle of a box, `spacing` apart. The first has
  *  the middle to itself. */
@@ -183,39 +184,47 @@ export function settleBetween(teams, faces, { radiusOf, faceRadius, center, reac
   return points.map((point, index) => ({ point, radius: radii[index] }))
 }
 
-const BRANCHES = [0.34, 0.45, 0.56, 0.67, 0.78]
+// Where one to four flakes stand around the middle, among six places.
+const AROUND = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4]]
 
-/** One great snowflake made of `count` small ones, with an arm pointing up, on the lines of
- *  `groupCrystal`. Six equal arms take what six can share, and the rest gather at the heart. */
+/** One great snowflake made of `count` small ones, with an arm pointing up. They stand on a
+ *  triangular lattice, as ice does, so none covers another. An arm is a stem with a pair of
+ *  branches at every second place, the longest halfway. Six equal arms take what six can
+ *  share. Of the rest, one has the middle and the others stand next to it. */
 export function buildGreatFlake(count, width, height) {
   const each = Math.floor(count / 6)
-  const arm = (gap) => {
-    const points = []
-    for (let x = 0.955; x > 0.16; x -= gap) points.push([x, 0])
-    for (const at of BRANCHES) {
-      for (let along = gap; along <= starReach(at) + gap * 0.25; along += gap) {
-        points.push([at + along * 0.5, along * 0.866], [at + along * 0.5, along * -0.866])
-      }
-    }
-    return points
+  // Branches come in pairs, so the stem is odd or even as the arm is. No branch comes within
+  // two places of the next arm.
+  const branchesOf = (stem) => {
+    const places = []
+    for (let at = stem - 1; at > 2; at -= 2) places.push({ at, length: 0, most: at - 2, share: Math.min(at - 2, 0.78 * (stem - at) + 0.2) })
+    return places
   }
-  let gap = 1.2
-  while (gap > 0.01 && arm(gap - 0.001).length <= each) gap -= 0.001
+  let pairs = Math.round((each - (Math.sqrt(1 + 0.64 * each) - 1) / 0.32) / 2)
+  while (branchesOf(each - pairs * 2).reduce((sum, { most }) => sum + most, 0) < pairs) pairs -= 1
+  const stem = each - pairs * 2
+  const branches = branchesOf(stem)
+  for (let pair = 0; pair < pairs; pair += 1) {
+    const [next] = branches
+      .filter(({ length, most }) => length < most)
+      .sort((a, b) => (a.length + 0.5) / a.share - (b.length + 0.5) / b.share)
+    next.length += 1
+  }
+
+  const arm = Array.from({ length: stem }, (_, index) => [index + 1, 0])
+  for (const { at, length } of branches) {
+    for (let along = 1; along <= length; along += 1) arm.push([at + along * 0.5, along * SIN60], [at + along * 0.5, along * -SIN60])
+  }
   const points = []
-  const one = each ? arm(gap) : []
-  for (let turn = 0; turn < 6; turn += 1) {
-    const angle = (turn * Math.PI) / 3 - Math.PI / 2
-    for (const [x, y] of one) points.push([x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)])
-  }
+  const turned = ([x, y], angle) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)]
+  for (let turn = 0; turn < 6; turn += 1) points.push(...arm.map((point) => turned(point, (turn * Math.PI) / 3 - Math.PI / 2)))
   const left = count - points.length
-  for (let index = 0; index < left; index += 1) {
-    const ring = index === 0 && left % 6 === 1 ? 0 : 1 + Math.floor(index / 6)
-    const angle = ((index % 6) * Math.PI) / 3 + (ring % 2 ? 0 : Math.PI / 6)
-    points.push([ring * gap * 0.8 * Math.cos(angle), ring * gap * 0.8 * Math.sin(angle)])
-  }
-  const size = Math.min(width, height) / 2
+  if (left) points.push([0, 0], ...AROUND[left - 1].map((place) => turned([SIN60 * 2, 0], (place * Math.PI) / 3)))
+
+  const reach = (axis) => Math.max(1, ...points.map((point) => Math.abs(point[axis]))) + 0.6
+  const gap = Math.min(width / reach(0), height / reach(1)) / 2
   return {
-    points: points.map(([x, y]) => [width / 2 + x * size * 0.99, height / 2 + y * size * 0.99]),
-    radius: gap * size * 0.6,
+    points: points.map(([x, y]) => [width / 2 + x * gap, height / 2 + y * gap]),
+    radius: gap * 0.58,
   }
 }

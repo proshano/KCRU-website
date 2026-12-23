@@ -10,7 +10,8 @@ import { createIce, paintCrystal } from './ice'
 //   data-formation="number"    each [data-number] inside is spelled with flakes, from the
 //                              papers of its data-year, or all of them
 //   data-formation="journals"  papers gather in the [data-journal] that published them
-//   data-formation="people"    shared papers float between the [data-face] of their authors
+//   data-formation="people"    shared papers float between the [data-face] of their authors,
+//                              which the page draws; the storm only makes them glow
 //   data-formation="subjects"  papers gather in the [data-subject] they belong to
 //   data-formation="one"       everything becomes one snowflake
 //   data-hush                  snow behind this element is faint, so its text stays easy to read
@@ -325,7 +326,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     for (const flake of all) {
       const goal = goals.get(flake) || null
       const moved = goal?.element !== flake.goal?.element || (goal && (goal.dx !== flake.goal.dx || goal.dy !== flake.goal.dy))
-      if (moved) flake.wait = still ? 0 : goal?.slot ? random() * 0.15 : random() * 0.55
+      if (moved) flake.wait = still || flake.kind === 'face' ? 0 : goal?.slot ? random() * 0.15 : random() * 0.55
       flake.goal = goal
     }
   }
@@ -387,6 +388,11 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     const box = boxOf(goal.element)
     const tx = box.x + goal.dx
     const ty = box.y + goal.dy
+    if (flake.kind === 'face') {
+      // The page draws a face in its seat. A second one here would drift off with the snow.
+      Object.assign(flake, { x: tx, y: ty, vx: 0, vy: 0, r: goal.r, alpha: 0 })
+      return 0
+    }
     if (still) {
       flake.x = tx
       flake.y = ty
@@ -482,8 +488,9 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
   }
 
   function drawFlake(flake, target = ctx, dx = 0, dy = 0) {
+    const seated = flake.kind === 'face' && flake.goal
     const alpha = flake.alpha * dimmed(flake)
-    if (alpha < 0.012 || flake.r < 0.5) return
+    if ((alpha < 0.012 && !seated) || flake.r < 0.5) return
     const glow = glowOf(flake)
     const r = flake.r * (1 + flake.flash * (flake.kind === 'face' ? 0.3 : 1.1) + (caught?.kind === flake.kind && caught.index === flake.index ? 0.28 : 0))
     if (flake.y < -r || flake.y > height + r || flake.x < -r || flake.x > width + r) return
@@ -498,7 +505,8 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       target.globalAlpha = Math.min(1, glow * 1.3)
       target.drawImage(halo, r * -2, r * -2, r * 4, r * 4)
     }
-    const turn = flake.kind === 'face' ? Math.sin(flake.turn) * 0.12 * (flake.goal ? 0 : 1) : flake.turn
+    if (seated) return
+    const turn = flake.kind === 'face' ? Math.sin(flake.turn) * 0.12 : flake.turn
     const squash = flake.kind === 'face' ? 1 : 0.62 + 0.38 * Math.abs(Math.cos(flake.tumble))
     const cos = Math.cos(turn) * dpr
     const sin = Math.sin(turn) * dpr

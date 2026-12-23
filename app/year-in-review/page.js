@@ -33,6 +33,8 @@ const HOLD = 'sticky top-0 flex min-h-[100svh] flex-col justify-center print:sta
 // comes after the subjects. The copy lists them in this order, which numbers the references.
 const EARLY = ['trials', 'donors']
 const MIDDLE = ['genetics']
+// The stories told in words alone, without the snowflakes of their papers.
+const PLAIN = ['donors']
 
 // Shared by generateMetadata and the page within one render.
 const loadLetter = cache(async () => {
@@ -240,17 +242,14 @@ export default async function HolidayLetterPage() {
         )}
 
         {/* All together */}
-        <section className={`${HELD} h-[220svh]`}>
-          <div data-formation="one" className={`${HOLD} items-center print:hidden`}>
-            <div className="relative aspect-square w-[min(92vw,86svh)]">
-              <Crystal detail={1024} className={`${styles.freeze} absolute inset-0 h-full w-full`} />
-            </div>
+        <section className="relative h-[220svh] print:hidden" aria-hidden="true">
+          <div className={HOLD}>
+            <div data-formation="one" className="mx-auto h-[94svh] w-[94vw]" />
           </div>
         </section>
         <section className="pb-[26svh] pt-[4svh] print:py-6">
           <div data-hush className="mx-auto max-w-[44rem] space-y-6 px-6 text-center">
-            <h2 className={HEADING}>All {totals.papers} papers together</h2>
-            <p className={`${PROSE} print:hidden`}>The snowflake above has a pair of branches for each of us.</p>
+            <h2 className={HEADING}>{letter.thanks}</h2>
             {copy.closing.map((paragraph, index) => <p key={index} className={`${PROSE} !text-balance`}><Cited pieces={paragraph} /></p>)}
             <p className={`${display.className} pt-6 text-white print:text-[#1a1a1a]`}>
               <span className="block text-[clamp(2.4rem,5vw,4.2rem)] leading-tight">{letter.signOff}</span>
@@ -289,23 +288,22 @@ const SLOT_WIDTHS = {
   3: ['w-[46%]', 'w-[40%]', 'w-[34%]'],
 }
 
-/** One story: its text, the faces of the people in it, and the snowflakes of its papers. The
- *  findings of a story with lists name their own people. */
+/** One story: its text, the faces of the people in it, and the snowflakes of its papers, or
+ *  its text beside its heading. The findings of a story with lists name their own people. */
 function Story({ section, indexOf, photoOf }) {
   const listed = section.lists.length > 0
+  const plain = PLAIN.includes(section.id)
+  const paragraphs = section.paragraphs.map((paragraph, index) => <p key={index} className={PROSE}><Cited pieces={paragraph} /></p>)
   return (
     <section aria-labelledby={`letter-${section.id}`} className="py-[14svh] print:py-6">
-      <div className={`${FRAME} ${listed ? '' : 'grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
+      <div className={`${FRAME} ${listed ? '' : `grid gap-x-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${plain ? 'gap-y-6' : 'items-center gap-y-10'}`}`}>
         <div data-hush className={`min-w-0 ${listed ? '' : 'max-w-[40rem]'}`}>
           <h2 id={`letter-${section.id}`} className={HEADING}>{section.heading}</h2>
           {!listed && <StoryTeam team={section.team} photoOf={photoOf} />}
-          {section.paragraphs.length > 0 && (
-            <div className="mt-6 space-y-5">
-              {section.paragraphs.map((paragraph, index) => <p key={index} className={PROSE}><Cited pieces={paragraph} /></p>)}
-            </div>
-          )}
+          {!plain && paragraphs.length > 0 && <div className="mt-6 space-y-5">{paragraphs}</div>}
         </div>
-        {!listed && section.papers.length > 0 && (
+        {plain && <div data-hush className="max-w-[40rem] space-y-5 lg:pt-3">{paragraphs}</div>}
+        {!listed && !plain && section.papers.length > 0 && (
           <div className="order-first flex flex-wrap items-center justify-center gap-x-6 gap-y-8 lg:order-none print:hidden">
             {section.papers.map((reference, index) => (
               <FlakeSlot
