@@ -33,7 +33,6 @@ export default function Storm({ storm, photos, className = '', children }) {
       root: root.current,
       crystals: crystals.papers,
       papers: storm.papers,
-      photos,
       still,
       onCatch: setCaught,
     })
@@ -47,7 +46,7 @@ export default function Storm({ storm, photos, className = '', children }) {
       created.stop()
       engine.current = null
     }
-  }, [crystals, storm, photos])
+  }, [crystals, storm])
 
   const value = useMemo(() => ({
     ...storm,
@@ -55,7 +54,6 @@ export default function Storm({ storm, photos, className = '', children }) {
     crystals,
     flash: (index, amount) => engine.current?.flash(index, amount),
     choose: (person) => engine.current?.choose(person),
-    catchOne: () => engine.current?.catchOne(),
   }), [storm, photos, crystals])
 
   return (
@@ -77,9 +75,9 @@ export default function Storm({ storm, photos, className = '', children }) {
   )
 }
 
-/** The card for the snowflake or the face under the pointer. A click keeps it open. */
+/** The card for the snowflake under the pointer. A click keeps it open. */
 function Caught({ caught, onClose }) {
-  const { papers, people, photos } = useStorm()
+  const { papers, people } = useStorm()
   const [shown, setShown] = useState(null)
   useEffect(() => {
     if (caught) {
@@ -90,8 +88,7 @@ function Caught({ caught, onClose }) {
     return () => clearTimeout(timer)
   }, [caught])
 
-  const paper = shown?.kind === 'paper' ? papers[shown.index] : null
-  const person = shown?.kind === 'face' ? people[shown.index] : null
+  const paper = shown ? papers[shown.paper] : null
   return (
     <div
       data-control
@@ -100,34 +97,21 @@ function Caught({ caught, onClose }) {
         caught ? 'opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
       }`}
     >
-      {(paper || person) && (
+      {paper && (
         <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-[#1a0f36]/90 p-4 pr-11 shadow-2xl backdrop-blur-md">
           <div className="h-[84px] w-[84px] shrink-0">
-            {paper ? (
-              <Crystal key={paper.id} paper={shown.index} detail={256} className="h-full w-full" />
-            ) : (
-              /* eslint-disable-next-line @next/next/no-img-element -- already cropped and sized by Sanity */
-              photos[shown.index] && <img src={photos[shown.index]} alt="" className="h-full w-full rounded-full object-cover" />
-            )}
+            <Crystal key={paper.id} paper={shown.paper} detail={256} className="h-full w-full" />
           </div>
-          {paper ? (
-            <div className="min-w-0 text-[13px] leading-snug text-[#c9bce2]">
-              <a href={paper.href} target="_blank" rel="noopener noreferrer" className="line-clamp-4 text-[15px] font-semibold text-white hover:underline underline-offset-2">
-                {paper.title}
-              </a>
-              <p className="mt-1.5">
-                {[paper.journal, paper.year].filter(Boolean).join(', ')}
-                <br />
-                <span className="font-semibold text-[#ffd591]">{NAMES.format(paper.team.map((place) => people[place].name))}</span>
-              </p>
-            </div>
-          ) : (
-            <p className="text-[15px] leading-snug text-[#c9bce2]">
-              <span className="font-semibold text-white">{person.name}</span>
+          <div className="min-w-0 text-[13px] leading-snug text-[#c9bce2]">
+            <a href={paper.href} target="_blank" rel="noopener noreferrer" className="line-clamp-4 text-[15px] font-semibold text-white hover:underline underline-offset-2">
+              {paper.title}
+            </a>
+            <p className="mt-1.5">
+              {[paper.journal, paper.year].filter(Boolean).join(', ')}
               <br />
-              <a href={`#news-${person.slug}`} className="text-[#ffd591] underline underline-offset-2">Read the news</a>
+              <span className="font-semibold text-[#ffd591]">{NAMES.format(paper.team.map((place) => people[place].name))}</span>
             </p>
-          )}
+          </div>
           {caught?.pinned && (
             <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full text-xl leading-none text-[#c9bce2] hover:bg-white/10 hover:text-white">
               ×

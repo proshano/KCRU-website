@@ -6,17 +6,17 @@ import { createIce, paintCrystal } from './ice'
 // put while the letter scrolls over it. The page says where flakes belong with attributes:
 //
 //   data-flake="12"            the flake of paper 12 fills this element while it is in view
-//   data-formation="storm"     free snowfall at full strength, with the faces in it
+//   data-formation="storm"     free snowfall at full strength
 //   data-formation="number"    each [data-number] inside is spelled with flakes, from the
 //                              papers of its data-year, or all of them
 //   data-formation="journals"  papers gather in the [data-journal] that published them
-//   data-formation="people"    shared papers float between the [data-face] of their authors,
-//                              which the page draws; the storm only makes them glow
+//   data-formation="people"    shared papers float between the [data-face] of their authors.
+//                              The page draws the faces; the storm lights them from behind
 //   data-formation="subjects"  papers gather in the [data-subject] they belong to
 //   data-formation="one"       everything becomes one snowflake
 //   data-hush                  snow behind this element is faint, so its text stays easy to read
 //
-// On the cover the closest snow and the faces fall in front of the page, on a second canvas.
+// On the cover the closest snow falls in front of the page, on a second canvas.
 // The formation closest to the middle of the screen wins and gets `data-active`, then
 // `data-settled` once its flakes have arrived. Everything else keeps falling.
 
@@ -24,6 +24,8 @@ const SMALL = 64
 const LARGE = 208
 const HUGE = 460
 const LAMP = [-0.55, 0.7]
+// How far the light behind a face in the circle reaches, as a share of the circle's width.
+const FACE_LIGHT = 0.128
 
 const mix = (a, b, t) => a + (b - a) * t
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt)
@@ -35,7 +37,7 @@ function newCanvas(size) {
   return canvas
 }
 
-export function createStorm({ canvas, front, dawn, root, crystals, papers, photos, still, onCatch }) {
+export function createStorm({ canvas, front, dawn, root, crystals, papers, still, onCatch }) {
   const ctx = canvas.getContext('2d')
   const veil = front.getContext('2d')
   const random = seededRandom('storm')
@@ -61,6 +63,9 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
   const layouts = new Map()
   const boxes = new Map()
   const slots = new Map()
+  // Where each person sits within the people formation, and how brightly they are lit.
+  let seats = []
+  const lamps = new Map()
 
   // ---- Pictures ---------------------------------------------------------------------------
 
@@ -119,48 +124,19 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     context.fillRect(0, 0, 128, 128)
   }
 
-  const portraits = photos.map((source) => {
-    const picture = newCanvas(180)
-    const context = picture.getContext('2d')
-    context.fillStyle = '#cdb8ea'
-    context.arc(90, 90, 82, 0, Math.PI * 2)
-    context.fill()
-    if (source) {
-      const image = new Image()
-      image.decoding = 'async'
-      image.onload = () => {
-        context.save()
-        context.beginPath()
-        context.arc(90, 90, 82, 0, Math.PI * 2)
-        context.clip()
-        context.drawImage(image, 8, 8, 164, 164)
-        context.restore()
-        context.lineWidth = 5
-        context.strokeStyle = 'rgba(255,255,255,0.92)'
-        context.beginPath()
-        context.arc(90, 90, 84, 0, Math.PI * 2)
-        context.stroke()
-        request()
-      }
-      image.src = source
-    }
-    return picture
-  })
-
   // ---- Flakes -----------------------------------------------------------------------------
 
-  const makeFlake = (kind, index) => {
+  const flakes = papers.map((_, index) => {
     const near = random()
     return {
-      kind,
       index,
       x: random(),
       y: random(),
       vx: 0,
       vy: 0,
       // Most flakes are far away, and a few pass close by.
-      depth: kind === 'face' ? 0.62 + random() * 0.2 : near ** 1.9,
-      close: kind === 'paper' && near > 0.955,
+      depth: near ** 1.9,
+      close: near > 0.955,
       phase: random() * Math.PI * 2,
       sway: 0.25 + random() * 0.4,
       turn: random() * Math.PI,
@@ -172,13 +148,9 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       goal: null,
       wait: 0,
     }
-  }
-  const flakes = papers.map((_, index) => makeFlake('paper', index))
-  const faces = photos.map((_, index) => makeFlake('face', index))
-  const all = [...flakes, ...faces]
+  })
 
   function freeRadius(flake) {
-    if (flake.kind === 'face') return 27 * grain
     return (flake.close ? 30 + flake.phase * 2.6 : mix(5, 17, flake.depth)) * grain
   }
 
@@ -248,18 +220,15 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     people(element) {
       const goals = new Map()
       const box = boxOf(element)
-      const seats = [...element.querySelectorAll('[data-face]')]
-      const spots = []
       let faceRadius = 0
-      for (const seat of seats) {
-        const at = boxOf(seat)
-        const person = Number(seat.dataset.face)
-        spots[person] = [at.x - box.x + at.width / 2, at.y - box.y + at.height / 2]
+      seats = []
+      for (const face of element.querySelectorAll('[data-face]')) {
+        const at = boxOf(face)
+        seats[Number(face.dataset.face)] = [at.x - box.x + at.width / 2, at.y - box.y + at.height / 2]
         faceRadius = at.width / 2
-        if (faces[person]) goals.set(faces[person], place(element, spots[person], at.width * 0.535))
       }
       const shared = flakes.filter(({ index }) => papers[index].team.length > 1)
-      const settled = settleBetween(shared.map(({ index }) => papers[index].team), spots, {
+      const settled = settleBetween(shared.map(({ index }) => papers[index].team), seats, {
         radiusOf: (team) => box.width * (0.02 + 0.0034 * Math.min(team.length, 11)),
         faceRadius,
         center: [box.width / 2, box.height / 2],
@@ -323,10 +292,10 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       claims.set(index, { away, goal: place(slot, [box.width / 2, box.height / 2], box.width * 0.5, true) })
     }
     for (const [index, { goal }] of claims) goals.set(flakes[index], goal)
-    for (const flake of all) {
+    for (const flake of flakes) {
       const goal = goals.get(flake) || null
       const moved = goal?.element !== flake.goal?.element || (goal && (goal.dx !== flake.goal.dx || goal.dy !== flake.goal.dy))
-      if (moved) flake.wait = still || flake.kind === 'face' ? 0 : goal?.slot ? random() * 0.15 : random() * 0.55
+      if (moved) flake.wait = still ? 0 : goal?.slot ? random() * 0.15 : random() * 0.55
       flake.goal = goal
     }
   }
@@ -345,20 +314,12 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     return quiet
   }
 
-  // Somewhere along the top that is clear of text, so nobody's face falls behind the title.
-  function clearSpot(edge) {
-    let x = random() * width
-    for (let tries = 0; tries < 12 && hushes.some((box) => x > box.x - edge - 40 && x < box.x + box.width + edge); tries += 1) x = random() * width
-    return x
-  }
-
   function moveFree(flake, dt, now, glide) {
-    const face = flake.kind === 'face'
     const r = freeRadius(flake)
     const falling = mix(15, 58, flake.depth) * (flake.close ? 1.7 : 1) * grain
     const wind = Math.sin(now * 0.00013) * 14 + Math.sin(now * 0.001 * flake.sway + flake.phase) * 13
     if (!still) {
-      flake.vx += (wind * (face ? 0.35 : 0.4 + flake.depth) - flake.vx) * ease(1.7, dt)
+      flake.vx += (wind * (0.4 + flake.depth) - flake.vx) * ease(1.7, dt)
       flake.vy += (falling - flake.vy) * ease(1.7, dt)
       flake.x += flake.vx * dt
       flake.y += flake.vy * dt
@@ -370,15 +331,12 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       // Keeps how far it had gone, so a long scroll does not line the snow up at an edge.
       const loop = height + edge * 2
       flake.y = ((((flake.y + edge) % loop) + loop) % loop) - edge
-      flake.x = face ? clearSpot(edge) : random() * width
+      flake.x = random() * width
     }
     if (flake.x > width + edge) flake.x = -edge
     else if (flake.x < -edge) flake.x = width + edge
     flake.tumble += dt * flake.sway * 1.5
-    const quiet = hushAt(flake.x, flake.y)
-    const shown = face
-      ? strength * Math.max(0, quiet * 1.4 - 0.4)
-      : mix(0.26, 0.92, flake.depth) * mix(0.3, 1, strength) * (flake.close ? 0.5 : 1) * quiet
+    const shown = mix(0.26, 0.92, flake.depth) * mix(0.3, 1, strength) * (flake.close ? 0.5 : 1) * hushAt(flake.x, flake.y)
     flake.alpha += (shown - flake.alpha) * (still ? 1 : ease(3, dt))
     flake.r += (r * mix(0.8, 1, strength) - flake.r) * (still ? 1 : ease(3, dt))
   }
@@ -388,11 +346,6 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     const box = boxOf(goal.element)
     const tx = box.x + goal.dx
     const ty = box.y + goal.dy
-    if (flake.kind === 'face') {
-      // The page draws a face in its seat. A second one here would drift off with the snow.
-      Object.assign(flake, { x: tx, y: ty, vx: 0, vy: 0, r: goal.r, alpha: 0 })
-      return 0
-    }
     if (still) {
       flake.x = tx
       flake.y = ty
@@ -422,7 +375,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     scrolled = window.scrollY
 
     const before = new Map()
-    for (const flake of all) if (flake.goal && !before.has(flake.goal.element)) before.set(flake.goal.element, boxes.get(flake.goal.element)?.y)
+    for (const flake of flakes) if (flake.goal && !before.has(flake.goal.element)) before.set(flake.goal.element, boxes.get(flake.goal.element)?.y)
     boxes.clear()
     const rect = canvas.getBoundingClientRect()
     origin = { x: rect.left, y: rect.top }
@@ -443,8 +396,15 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     let total = 0
     let bound = 0
     lit = false
-    for (const flake of all) {
-      flake.flash *= Math.exp(-1.9 * dt)
+    const fade = Math.exp(-1.9 * dt)
+    for (const [person, light] of lamps) {
+      if (light * fade > 0.02) {
+        lamps.set(person, light * fade)
+        lit = true
+      } else lamps.delete(person)
+    }
+    for (const flake of flakes) {
+      flake.flash *= fade
       if (flake.flash > 0.02) lit = true
       if (flake.goal && flake.wait > 0) flake.wait -= dt
       if (flake.goal && flake.wait <= 0) {
@@ -474,29 +434,27 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
 
   function dimmed(flake) {
     if (chosen === null || active?.dataset.formation !== 'people') return 1
-    if (flake.kind === 'face') return 1
     return flake.goal && papers[flake.index].team.includes(chosen) ? 1 : 0.13
   }
 
   function glowOf(flake) {
     let glow = flake.flash
-    if (caught && caught.kind === flake.kind && caught.index === flake.index) glow = Math.max(glow, 0.9)
-    if (chosen !== null && active?.dataset.formation === 'people' && flake.kind === 'paper' && flake.goal && papers[flake.index].team.includes(chosen)) {
+    if (flake === caught) glow = Math.max(glow, 0.9)
+    if (chosen !== null && active?.dataset.formation === 'people' && flake.goal && papers[flake.index].team.includes(chosen)) {
       glow = Math.max(glow, 0.5)
     }
     return glow
   }
 
   function drawFlake(flake, target = ctx, dx = 0, dy = 0) {
-    const seated = flake.kind === 'face' && flake.goal
     const alpha = flake.alpha * dimmed(flake)
-    if ((alpha < 0.012 && !seated) || flake.r < 0.5) return
+    if (alpha < 0.012 || flake.r < 0.5) return
     const glow = glowOf(flake)
-    const r = flake.r * (1 + flake.flash * (flake.kind === 'face' ? 0.3 : 1.1) + (caught?.kind === flake.kind && caught.index === flake.index ? 0.28 : 0))
+    const r = flake.r * (1 + flake.flash * 1.1 + (flake === caught ? 0.28 : 0))
     if (flake.y < -r || flake.y > height + r || flake.x < -r || flake.x > width + r) return
     // The closest flakes are drawn from the small picture, which leaves them out of focus.
     const diameter = flake.close && !flake.goal ? 0 : Math.max(r * 2 * dpr, flake.goal?.glass ? 59 : 0)
-    const picture = flake.kind === 'face' ? portraits[flake.index] : pictureOf(flake.index, diameter)
+    const picture = pictureOf(flake.index, diameter)
     if (!picture) return
     const x = (flake.x + dx) * dpr
     const y = (flake.y + dy) * dpr
@@ -505,18 +463,18 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       target.globalAlpha = Math.min(1, glow * 1.3)
       target.drawImage(halo, r * -2, r * -2, r * 4, r * 4)
     }
-    if (seated) return
-    const turn = flake.kind === 'face' ? Math.sin(flake.turn) * 0.12 : flake.turn
-    const squash = flake.kind === 'face' ? 1 : 0.62 + 0.38 * Math.abs(Math.cos(flake.tumble))
-    const cos = Math.cos(turn) * dpr
-    const sin = Math.sin(turn) * dpr
+    const squash = 0.62 + 0.38 * Math.abs(Math.cos(flake.tumble))
+    const cos = Math.cos(flake.turn) * dpr
+    const sin = Math.sin(flake.turn) * dpr
     target.setTransform(cos, sin, -sin * squash, cos * squash, x, y)
     target.globalAlpha = Math.min(1, alpha + glow * 0.4)
     target.drawImage(picture, -r, -r, r * 2, r * 2)
   }
 
+  // From the papers of the chosen person to the faces of everyone on them.
   function drawThreads() {
     if (chosen === null || active?.dataset.formation !== 'people') return
+    const box = boxOf(active)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.strokeStyle = '#ffd591'
     ctx.lineWidth = 1.1
@@ -525,13 +483,26 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     for (const flake of flakes) {
       if (!flake.goal || !papers[flake.index].team.includes(chosen)) continue
       for (const person of papers[flake.index].team) {
-        const face = faces[person]
-        if (!face) continue
+        if (!seats[person]) continue
         ctx.moveTo(flake.x, flake.y)
-        ctx.lineTo(face.x, face.y)
+        ctx.lineTo(box.x + seats[person][0], box.y + seats[person][1])
       }
     }
     ctx.stroke()
+  }
+
+  // The light behind the faces of the people whose paper is being played.
+  function drawLamps() {
+    if (!lamps.size || active?.dataset.formation !== 'people') return
+    const box = boxOf(active)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    for (const [person, light] of lamps) {
+      if (!seats[person]) continue
+      const [x, y] = seats[person]
+      const r = box.width * FACE_LIGHT * (1 + light * 0.3)
+      ctx.globalAlpha = Math.min(1, light * 1.3)
+      ctx.drawImage(halo, box.x + x - r, box.y + y - r, r * 2, r * 2)
+    }
   }
 
   let veiled = false
@@ -549,14 +520,14 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       veil.clearRect(0, 0, front.width, front.height)
     }
     veiled = edge > 0
-    const ahead = (flake) => veiled && !flake.goal && (flake.close || flake.kind === 'face') && flake.y - flake.r < edge
+    const ahead = (flake) => veiled && !flake.goal && flake.close && flake.y - flake.r < edge
     // One that crosses the edge needs both canvases.
     const behind = (flake) => !ahead(flake) || flake.y + flake.r > edge
     for (const flake of flakes) if (!flake.goal && behind(flake)) drawFlake(flake)
     drawThreads()
     for (const flake of flakes) if (flake.goal) drawFlake(flake)
-    for (const face of faces) if (behind(face)) drawFlake(face)
-    for (const flake of all) if (ahead(flake)) drawFlake(flake, veil, -cover.x, -cover.y)
+    drawLamps()
+    for (const flake of flakes) if (ahead(flake)) drawFlake(flake, veil, -cover.x, -cover.y)
   }
 
   // Spare time goes into what comes later: the shapes further down, then the sharp pictures
@@ -591,7 +562,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
   function flakeAt(x, y) {
     let best = null
     let nearest = Infinity
-    for (const flake of all) {
+    for (const flake of flakes) {
       if (flake.alpha * dimmed(flake) < 0.1) continue
       const away = Math.hypot(flake.x - x, flake.y - y)
       if (away > Math.max(flake.r, 13) || away >= nearest) continue
@@ -602,12 +573,11 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
   }
 
   function setCaught(flake, pin) {
-    const same = (flake?.kind === caught?.kind) && (flake?.index === caught?.index)
-    if (same && pin === pinned) return
-    caught = flake ? { kind: flake.kind, index: flake.index } : null
+    if (flake === caught && pin === pinned) return
+    caught = flake
     pinned = Boolean(flake && pin)
     root.style.cursor = flake ? 'pointer' : ''
-    onCatch(caught ? { ...caught, pinned } : null)
+    onCatch(flake ? { paper: flake.index, pinned } : null)
     request()
   }
 
@@ -625,7 +595,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
       const vy = ((y - pointer.y) / gap) * 1000
       const speed = Math.hypot(vx, vy)
       if (speed > 320) {
-        for (const flake of all) {
+        for (const flake of flakes) {
           const away = Math.hypot(flake.x - x, flake.y - y)
           if (away > 110) continue
           const push = (1 - away / 110) * 0.3 * Math.min(1, 1500 / speed)
@@ -670,17 +640,11 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     }
     grain = Math.max(0.68, Math.min(1.15, Math.sqrt(width * height) / 1080))
     if (first || Math.abs(stretchX - 1) > 0.02) {
-      for (const flake of all) {
+      for (const flake of flakes) {
         flake.x *= stretchX
         flake.y *= stretchY
       }
       layouts.clear()
-    }
-    if (first) {
-      boxes.clear()
-      origin = { x: rect.left, y: rect.top }
-      hushes.push(...[...root.querySelectorAll('[data-hush]')].map(boxOf).filter((box) => box.y < height))
-      for (const face of faces) face.x = clearSpot(30)
     }
     dirty = true
     request()
@@ -719,22 +683,15 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
   return {
     /** Light up a paper's flake for a moment, and the faces of the people on it. */
     flash(index, amount = 1) {
-      for (const flake of [flakes[index], ...(papers[index]?.team || []).map((person) => faces[person])]) {
-        if (flake) flake.flash = Math.max(flake.flash, amount)
-      }
+      if (!flakes[index]) return
+      flakes[index].flash = Math.max(flakes[index].flash, amount)
+      for (const person of papers[index].team) lamps.set(person, Math.max(lamps.get(person) || 0, amount))
       request()
     },
     /** Follow one person's papers among the people, or nobody's. */
     choose(person) {
       chosen = person
       request()
-    },
-    /** Pick up a falling flake at random. */
-    catchOne() {
-      const free = flakes.filter((flake) => flake.x > 30 && flake.x < width - 30 && flake.y > 30 && flake.y < height - 30 && flake.alpha > 0.15)
-      const pick = (free.length ? free : flakes)[Math.floor(Math.random() * (free.length || flakes.length))]
-      pick.flash = 1
-      setCaught(pick, true)
     },
     release() {
       setCaught(null, false)

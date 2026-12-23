@@ -6,16 +6,14 @@ import { useStorm } from './stormContext'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-const PILL = 'inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-full px-5 text-[15px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
-
-/** The two things to do on the cover: hear the storm, or catch a flake of it. */
+/** The button on the cover that plays the papers, and a small player for the rest of the page. */
 export default function MusicBox() {
-  const { papers, people, flash, catchOne } = useStorm()
+  const { papers, people, flash } = useStorm()
   const [month, setMonth] = useState(null)
   const [played, setPlayed] = useState(0)
   const [away, setAway] = useState(false)
   const stop = useRef(null)
-  const buttons = useRef(null)
+  const button = useRef(null)
   const score = useMemo(() => buildScore(papers, people.length), [papers, people])
   const playing = month !== null
 
@@ -30,7 +28,7 @@ export default function MusicBox() {
   // The small player shows once the button on the cover has scrolled out of reach.
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting))
-    observer.observe(buttons.current)
+    observer.observe(button.current)
     return () => observer.disconnect()
   }, [])
 
@@ -49,15 +47,12 @@ export default function MusicBox() {
 
   return (
     <div className="print:hidden">
-      <div ref={buttons} className="mt-8 flex flex-wrap gap-3">
-        <button type="button" onClick={playing ? end : play} className={`${PILL} bg-white text-[#1b1038] hover:bg-[#ffe3b3]`}>
+      <div ref={button} className="mt-8">
+        <button type="button" onClick={playing ? end : play} className="inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-full bg-white px-5 text-[15px] font-semibold text-[#1b1038] transition hover:bg-[#ffe3b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
             {playing ? <path d="M3 3h10v10H3z" /> : <path d="M4 2.5v11L13.5 8z" />}
           </svg>
           {playing ? 'Stop the music' : 'Play it as a music box'}
-        </button>
-        <button type="button" onClick={catchOne} className={`${PILL} border border-white/35 text-white hover:border-white hover:bg-white/10`}>
-          Catch a snowflake
         </button>
       </div>
       <p className="mt-4 max-w-md text-[13px] leading-relaxed text-[#b7a9d3]">

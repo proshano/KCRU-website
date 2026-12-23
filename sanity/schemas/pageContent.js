@@ -25,7 +25,6 @@ const pageContent = {
     { name: 'news', title: 'News Page' },
     { name: 'contact', title: 'Contact Page' },
     { name: 'training', title: 'Training Page' },
-    { name: 'yearInReview', title: 'Year in Review' },
   ],
   fieldsets: [
     { name: 'studiesSet', title: 'Studies page (/trials)', options: { collapsible: true, collapsed: false } },
@@ -34,7 +33,6 @@ const pageContent = {
     { name: 'newsSet', title: 'News page (/news)', options: { collapsible: true, collapsed: true } },
     { name: 'contactSet', title: 'Contact page (/contact)', options: { collapsible: true, collapsed: true } },
     { name: 'trainingSet', title: 'Research training (/training)', options: { collapsible: true, collapsed: false } },
-    { name: 'yearInReviewSet', title: 'Year in review (/year-in-review)', options: { collapsible: true, collapsed: true } },
   ],
   fields: [
     // Studies Page
@@ -206,42 +204,6 @@ const pageContent = {
     {
       ...trainingField('trainingInquiryLabel', 'Inquiry button text'),
       description: 'Opens the contact form with research training selected. Edit the form prompt in Contact Routing & Emails.'
-    },
-
-    // Year in Review
-    {
-      name: 'yearInReviewStories',
-      title: 'Introductions',
-      description: 'Optional. Add a year to show your own introduction on that year\u2019s page, under the opening sentence the site writes from the counts. The numbers and charts are always counted from the publication list.',
-      group: 'yearInReview',
-      fieldset: 'yearInReviewSet',
-      type: 'array',
-      of: [{
-        name: 'yearInReviewStory',
-        type: 'object',
-        title: 'Introduction',
-        fields: [
-          {
-            name: 'year',
-            title: 'Year',
-            type: 'number',
-            validation: Rule => Rule.required().integer().min(2000).max(2100)
-          },
-          {
-            name: 'story',
-            title: 'Introduction',
-            type: 'text',
-            rows: 8,
-            description: 'Leave a blank line between paragraphs.',
-            validation: Rule => Rule.required()
-          }
-        ],
-        preview: { select: { title: 'year', subtitle: 'story' } }
-      }],
-      validation: Rule => Rule.custom((stories) => {
-        const years = (stories || []).map((entry) => entry?.year).filter(Boolean)
-        return new Set(years).size === years.length || 'Each year can have one introduction.'
-      })
     },
   ],
   preview: {

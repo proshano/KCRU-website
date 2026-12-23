@@ -1,12 +1,13 @@
 import Link from 'next/link'
+import { pluralize } from '@/lib/yearInReview'
 import { countOfUs } from '@/lib/yearInReviewLetter'
 import { display } from '../display'
 import PersonCrystal from './PersonCrystal'
-import { InvestigatorLinks } from './ReviewParts'
 
 // Pieces of the holiday letter at `/year-in-review`. `pieces` are what `resolveLetter` makes
 // of a text: `{ text }` and `{ references }` in turn. An element with `data-flake` is where
-// the storm puts the snowflake of that paper (see stormEngine.js).
+// the storm puts the snowflake of that paper (see stormEngine.js). Every link to another page
+// opens in a new tab, so a reader keeps their place in the letter.
 
 /** A text with its citations as small numbers. Each number opens its paper. */
 export function Cited({ pieces }) {
@@ -151,6 +152,28 @@ export function PeopleNews({ people }) {
   )
 }
 
+/** Pairs of us with the number of papers they shared. */
+export function PairTable({ pairs, nameOf }) {
+  return (
+    <table className="w-full text-sm">
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">Investigators</th>
+          <th scope="col">Shared papers</th>
+        </tr>
+      </thead>
+      <tbody>
+        {pairs.map((pair) => (
+          <tr key={`${pair.a}-${pair.b}`} className="border-t border-black/[0.06] first:border-t-0">
+            <td className="py-1.5 pr-3 text-[#333]">{nameOf.get(pair.a)} and {nameOf.get(pair.b)}</td>
+            <td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums text-[#1a1a1a]">{pluralize(pair.count, 'paper')}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 /** Every cited paper, numbered as in the letter. */
 export function References({ references }) {
   return (
@@ -167,12 +190,12 @@ export function References({ references }) {
               <span className="font-medium text-[#1a1a1a]">{reference.title}</span>
             )}
             . {[reference.journal, reference.year].filter(Boolean).join(', ')}.
-            {reference.investigators.length > 0 && (
-              <>
-                {' '}
-                <InvestigatorLinks investigators={reference.investigators} newTab />
-              </>
-            )}
+            {reference.investigators.map(({ name, slug }, index) => (
+              <span key={slug}>
+                {index ? ', ' : ' '}
+                <Link href={`/team/${slug}`} prefetch={false} target="_blank" className="font-semibold text-purple hover:underline underline-offset-2">{name}</Link>
+              </span>
+            ))}
           </span>
         </li>
       ))}

@@ -36,7 +36,6 @@ test('public pages read publications through the display module', () => {
     'app/publications/page.js',
     'app/team/[slug]/page.js',
     'app/year-in-review/page.js',
-    'app/year-in-review/[year]/page.js',
   ]) {
     const modules = imports(file)
     assert.ok(modules.some(name => /\/lib\/publicationsDisplay(?:\.js)?$/.test(name)), file)

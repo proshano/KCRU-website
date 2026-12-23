@@ -19,7 +19,7 @@
     linear-gradient(#0d0720, #160c33 55%, #1c1040);
 }
 
-/* What falls in front of the cover: the closest snow, and the faces. */
+/* The closest snow, which falls in front of the cover. */
 .front {
   position: absolute;
   inset: 0 0 auto;

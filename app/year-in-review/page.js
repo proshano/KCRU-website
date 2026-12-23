@@ -1,15 +1,14 @@
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
-import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
+import { getCachedPublicationsDisplay } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/lib/seo'
-import { buildYearsInReview, listYearInReviewYears, pluralize } from '@/lib/yearInReview'
+import { buildYearsInReview, pluralize } from '@/lib/yearInReview'
 import { buildLetterOpening, buildStorm, resolveLetter, seatPeople, yearInReviewLetter } from '@/lib/yearInReviewLetter'
 import Crystal from './components/Crystal'
-import { Cited, Findings, FlakeSlot, PeopleNews, References, StoryTeam } from './components/LetterParts'
+import { Cited, Findings, FlakeSlot, PairTable, PeopleNews, References, StoryTeam } from './components/LetterParts'
 import MusicBox from './components/MusicBox'
-import { PairTable, YearLinks } from './components/ReviewParts'
 import Storm from './components/Storm'
 import Together from './components/Together'
 import { display } from './display'
@@ -39,13 +38,12 @@ const PLAIN = ['donors']
 // Shared by generateMetadata and the page within one render.
 const loadLetter = cache(async () => {
   const letter = yearInReviewLetter
-  const now = new Date()
-  const [settingsRaw, contentRaw, bundle] = await Promise.all([
+  const [settingsRaw, researchersRaw, bundle] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
-    sanityFetch(queries.yearInReview),
+    sanityFetch(queries.researcherCards),
     getCachedPublicationsDisplay(),
   ])
-  const researchers = Array.isArray(contentRaw?.researchers) ? contentRaw.researchers : []
+  const researchers = researchersRaw || []
   const source = {
     publications: bundle.publications.filter((publication) => !isPublicationExcluded(publication)),
     provenance: bundle.provenance,
@@ -60,8 +58,7 @@ const loadLetter = cache(async () => {
     opening: buildLetterOpening(review),
     copy: resolveLetter(letter, source),
     photoOf: new Map(researchers.map(({ slug, photo }) => [slug?.current || slug, avatarUrlFor(photo, 160)])),
-    years: listYearInReviewYears({ sinceYear: getPublicationsSinceYear(), now }),
-    unfinished: now.getUTCFullYear() === letter.toYear,
+    unfinished: new Date().getUTCFullYear() === letter.toYear,
     settings: settingsRaw || {},
   }
 })
@@ -79,7 +76,7 @@ export async function generateMetadata() {
     url: letter.shareImage,
     width: 1200,
     height: 630,
-    alt: `${letter.title}. A great snow crystal of cut glass, with the portraits of the investigators falling around it.`,
+    alt: `${letter.title}. A great snow crystal of cut glass, with small snowflakes falling around it at night.`,
   }
   return {
     title,
@@ -91,7 +88,7 @@ export async function generateMetadata() {
 }
 
 export default async function HolidayLetterPage() {
-  const { letter, review, storm, opening, copy, photoOf, years, unfinished, settings } = await loadLetter()
+  const { letter, review, storm, opening, copy, photoOf, unfinished, settings } = await loadLetter()
   const { totals, investigators, pairs } = review
   if (!totals.papers) return notFound()
 
@@ -119,12 +116,7 @@ export default async function HolidayLetterPage() {
               <h1 className={`${display.className} text-[clamp(4.7rem,12.4vw,11.5rem)] leading-[0.84] tracking-[-0.025em] text-white`}>
                 {letter.title}
               </h1>
-              <p className="mt-6 text-lg font-medium text-white lg:mt-9">{letter.subtitle}</p>
-              <p className="mt-3 max-w-md text-pretty leading-relaxed text-[#d9cfec]">
-                {letter.greeting}
-                <br />
-                {letter.intro}
-              </p>
+              <p className="mt-6 max-w-[27rem] text-balance text-lg font-medium leading-snug text-white lg:mt-9">{letter.subtitle}</p>
               <MusicBox />
             </div>
           </div>
@@ -269,12 +261,6 @@ export default async function HolidayLetterPage() {
             <h2 id="letter-references" className={SMALL_HEADING}>References</h2>
             <References references={copy.references} />
           </section>
-        )}
-        {years.length > 0 && (
-          <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-purple/15 pt-8">
-            <span className="text-[13px] text-[#555]">Each year in numbers:</span>
-            <YearLinks years={years} label="Year pages" newTab />
-          </div>
         )}
       </footer>
     </article>

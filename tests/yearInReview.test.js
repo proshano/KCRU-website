@@ -3,16 +3,11 @@ import { existsSync } from 'node:fs'
 import test from 'node:test'
 import {
   buildInvestigatorRoster,
-  buildNetworkView,
-  buildYearInReview,
-  buildYearInReviewSummary,
   buildYearsInReview,
   countJournals,
   findRepeatedRecords,
   isConferenceAbstract,
   isSameJournal,
-  listYearInReviewYears,
-  parseYearInReviewParam,
 } from '../lib/yearInReview.js'
 import { LETTER_JOURNALS, LETTER_SUBJECTS, buildLetterOpening, buildStorm, resolveLetter, yearInReviewLetter } from '../lib/yearInReviewLetter.js'
 
@@ -180,28 +175,11 @@ test('an abbreviated and a full journal name count as one journal', () => {
   assert.equal(countJournals(['J Am Soc Nephrol', 'Journal of the American Society of Nephrology', 'JAMA', '', null, 'JAMA']), 2)
 })
 
-test('the newest three finished years have a page, and the current year from December', () => {
-  const at = (iso) => ({ sinceYear: 2022, now: new Date(iso) })
-  assert.deepEqual(listYearInReviewYears(at('2026-12-17T12:00:00Z')), [2026, 2025, 2024])
-  assert.deepEqual(listYearInReviewYears(at('2026-11-30T12:00:00Z')), [2025, 2024, 2023])
-  assert.deepEqual(listYearInReviewYears(at('2027-01-02T12:00:00Z')), [2026, 2025, 2024])
-  // No page reaches back before the first year of the publication list.
-  assert.deepEqual(listYearInReviewYears(at('2023-12-05T12:00:00Z')), [2023, 2022])
-  assert.deepEqual(listYearInReviewYears({ now: new Date('2026-12-17T12:00:00Z') }), [])
-  assert.equal(parseYearInReviewParam('2026', at('2026-12-17T12:00:00Z')), 2026)
-  assert.equal(parseYearInReviewParam('2026', at('2026-06-01T12:00:00Z')), null)
-  assert.equal(parseYearInReviewParam('2023', at('2026-12-17T12:00:00Z')), null)
-  assert.equal(parseYearInReviewParam('2026abc', at('2026-12-17T12:00:00Z')), null)
-  assert.equal(parseYearInReviewParam(undefined, at('2026-12-17T12:00:00Z')), null)
-})
-
-const VH = { _id: 'site-vh', name: 'Victoria Hospital' }
-const UH = { _id: 'site-uh', name: 'University Hospital' }
 const RESEARCHERS = [
-  { _id: 'a', name: 'Ada Able', slug: 'ada-able', category: 'clinical', site: VH },
-  { _id: 'b', name: 'Ben Baker', slug: { current: 'ben-baker' }, category: 'clinical', site: UH },
   { _id: 'c', name: 'Cy Cole', slug: 'cy-cole', category: 'phd' },
-  { _id: 'd', name: 'Di Dunn', slug: 'di-dunn', category: 'clinical', site: VH },
+  { _id: 'b', name: 'Ben Baker', slug: { current: 'ben-baker' }, category: 'clinical' },
+  { _id: 'a', name: 'Ada Able', slug: 'ada-able', category: 'clinical' },
+  { _id: 'd', name: 'Di Dunn', slug: 'di-dunn', category: 'clinical' },
   { _id: 'e', name: 'Eve Able', slug: 'eve-able', category: 'clinical' },
   { _id: 's', name: 'Sam Staff', slug: 'sam-staff', category: 'staff' },
 ]
@@ -210,109 +188,16 @@ function paper(id, year, team, extra = {}) {
   return { pmid: String(id), doi: `10.1000/p${id}`, title: `Paper ${id}.`, journal: 'Kidney Int', year, topics: [], ...extra, team }
 }
 
-function review(year, papers, options = {}) {
-  const provenance = {}
-  const publications = papers.map(({ team, ...publication }) => {
-    provenance[`doi:${publication.doi}`] = team
-    return publication
-  })
-  return buildYearInReview({ year, publications, provenance, researchers: RESEARCHERS, sinceYear: 2022, ...options })
-}
-
-test('the roster groups investigators by primary site and leaves research staff out', () => {
-  const { investigators, groups } = buildInvestigatorRoster(RESEARCHERS)
-  assert.deepEqual(groups.map((group) => group.label), ['University Hospital', 'Victoria Hospital', 'Clinical investigators', 'PhD scientists'])
-  assert.deepEqual(groups.map((group) => group.color), ['#257de0', '#f47230', '#8a8a8a', '#00b894'])
-  assert.deepEqual(investigators.map((investigator) => investigator.id), ['b', 'a', 'd', 'e', 'c'])
-  assert.equal(investigators.find((investigator) => investigator.id === 'b').slug, 'ben-baker')
+test('the roster lists investigators by surname and leaves research staff out', () => {
   // Two investigators share a surname, so both keep their full name as the short label.
-  assert.deepEqual(investigators.map((investigator) => investigator.shortName), ['Baker', 'Ada Able', 'Dunn', 'Eve Able', 'Cole'])
-})
-
-test('pairs, shared papers and crossings are counted from provenance on papers only', () => {
-  const result = review(2025, [
-    paper(1, 2025, ['a', 'b', 'c'], { topics: ['Hemodialysis', 'Health Systems'], studyDesign: ['Observational Study'], laySummary: 'Summary one.' }),
-    paper(2, 2025, ['a', 'd'], { topics: ['Hemodialysis'], journal: 'Kidney International' }),
-    paper(3, 2025, ['a', 'b'], { topics: ['Hemodialysis'], journal: 'JAMA', methodologicalFocus: ['Administrative Data'] }),
-    paper(4, 2025, ['c'], { topics: ['Drug Safety'] }),
-    paper(5, 2025, ['s'], { topics: ['Education'] }),
-    // An abstract shared by two investigators adds to the abstract count and nothing else.
-    { doi: '10.1681/asn.2025pdej0qvx', title: 'An abstract', journal: 'Journal of the American Society of Nephrology', year: 2025, topics: ['Hemodialysis'], team: ['d', 'c'] },
-    // A French edition of paper 2 is neither a paper nor an abstract, and adds no pair.
-    { doi: '10.1000/p2-f', title: 'Article 2', journal: 'Kidney International', year: 2025, topics: ['Hemodialysis'], team: ['a', 'c'] },
-    paper(6, 2024, ['a', 'b'], { topics: ['Hemodialysis'] }),
-    paper(7, 2024, ['e'], { topics: ['Hemodialysis', 'Obesity'], journal: 'BMJ' }),
+  assert.deepEqual(buildInvestigatorRoster(RESEARCHERS), [
+    { id: 'a', name: 'Ada Able', shortName: 'Ada Able', slug: 'ada-able' },
+    { id: 'b', name: 'Ben Baker', shortName: 'Baker', slug: 'ben-baker' },
+    { id: 'c', name: 'Cy Cole', shortName: 'Cole', slug: 'cy-cole' },
+    { id: 'd', name: 'Di Dunn', shortName: 'Dunn', slug: 'di-dunn' },
+    { id: 'e', name: 'Eve Able', shortName: 'Eve Able', slug: 'eve-able' },
   ])
-
-  assert.deepEqual(result.totals, {
-    papers: 5,
-    abstracts: 1,
-    repeated: 1,
-    journals: 2,
-    sharedPapers: 3,
-    threeOrMore: 1,
-    crossSitePapers: 2,
-    clinicianScientistPapers: 1,
-  })
-  assert.deepEqual(result.previous, { year: 2024, papers: 2, journals: 2, sharedPapers: 1 })
-  assert.deepEqual(result.pairs, [
-    { a: 'b', b: 'a', count: 2 },
-    { a: 'b', b: 'c', count: 1 },
-    { a: 'a', b: 'd', count: 1 },
-    { a: 'a', b: 'c', count: 1 },
-  ])
-  // Eve published nothing in 2025 and the staff member is never counted.
-  assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['b', 'a', 'd', 'c'])
-  assert.equal(result.possiblePairs, 6)
-  assert.deepEqual(result.topics, [
-    { name: 'Hemodialysis', count: 3, previousCount: 2, investigators: 4 },
-    { name: 'Drug Safety', count: 1, previousCount: 0, investigators: 1 },
-    { name: 'Education', count: 1, previousCount: 0, investigators: 0 },
-    { name: 'Health Systems', count: 1, previousCount: 0, investigators: 3 },
-  ])
-  assert.deepEqual(result.designs, [{ name: 'Observational Study', count: 1 }])
-  assert.deepEqual(result.methods, [{ name: 'Administrative Data', count: 1 }])
-  assert.equal(result.featuredTotal, 1)
-  assert.deepEqual(result.featured, [{
-    title: 'Paper 1',
-    journal: 'Kidney Int',
-    href: 'https://pubmed.ncbi.nlm.nih.gov/1/',
-    laySummary: 'Summary one.',
-    investigators: [{ name: 'Ben Baker', slug: 'ben-baker' }, { name: 'Ada Able', slug: 'ada-able' }, { name: 'Cy Cole', slug: 'cy-cole' }],
-  }])
-})
-
-test('the first year of the list has nothing to compare with', () => {
-  const result = review(2022, [paper(1, 2022, ['a'], { topics: ['Hemodialysis'] })])
-  assert.equal(result.previous, null)
-  assert.equal(result.topics[0].previousCount, null)
-  assert.equal(result.possiblePairs, 0)
-  assert.deepEqual(result.pairs, [])
-})
-
-test('the opening sentences state the counts and no trend', () => {
-  const some = review(2025, [
-    paper(1, 2025, ['a', 'b'], { topics: ['Hemodialysis'] }),
-    paper(2, 2025, ['c'], { topics: ['Hemodialysis', 'Drug Safety'], journal: 'JAMA' }),
-  ])
-  assert.equal(
-    buildYearInReviewSummary(some),
-    'In 2025, we published 2 papers in 2 journals. ' +
-    'The most common topics were Hemodialysis (2 papers) and Drug Safety (1). ' +
-    'One paper carried the names of two or more of us.'
-  )
-  const all = review(2026, [
-    paper(1, 2026, ['a', 'b', 'c', 'd', 'e'], { topics: ['Hemodialysis', 'Drug Safety'] }),
-    paper(2, 2026, ['a', 'b']),
-    { doi: '10.1681/asn.2026hnrt7zm7', title: 'An abstract', year: 2026, team: ['a'] },
-  ])
-  assert.equal(
-    buildYearInReviewSummary(all, { inProgress: true }),
-    'So far in 2026, we have published 2 papers in 1 journal and presented 1 conference abstract. ' +
-    'The most common topics were Drug Safety and Hemodialysis, at 1 paper each. ' +
-    '2 papers carried the names of two or more of us.'
-  )
-  assert.equal(buildYearInReviewSummary(review(2026, [])), '')
+  assert.deepEqual(buildInvestigatorRoster(null), [])
 })
 
 function span(fromYear, toYear, papers) {
@@ -333,44 +218,36 @@ const SPAN_PAPERS = [
   paper(5, 2026, ['e']),
   // Outside the span, so it adds no paper and no pair.
   paper(6, 2023, ['c', 'd']),
+  // An abstract shared by two investigators adds to the abstract count and nothing else.
   { doi: '10.1681/asn.2025pdej0qvx', title: 'An abstract', journal: 'Journal of the American Society of Nephrology', year: 2025, team: ['d', 'c'] },
+  // A French edition of paper 2 is neither a paper nor an abstract, and adds no pair.
+  { doi: '10.1000/p2-f', title: 'Article 2', journal: 'JAMA', year: 2025, team: ['d', 'e'] },
 ]
 
-test('several years are counted together by the rules of one year', () => {
+test('papers, journals and pairs are counted from provenance, on papers only', () => {
   const { result } = span(2024, 2026, SPAN_PAPERS)
   assert.deepEqual(result.years, [{ year: 2024, papers: 1 }, { year: 2025, papers: 1 }, { year: 2026, papers: 3 }])
   assert.deepEqual(result.totals, {
     papers: 5,
     abstracts: 1,
-    repeated: 0,
+    repeated: 1,
     journals: 2,
     sharedPapers: 4,
-    threeOrMore: 1,
-    crossSitePapers: 3,
-    clinicianScientistPapers: 1,
   })
   assert.deepEqual(result.pairs, [
-    { a: 'b', b: 'a', count: 3 },
-    { a: 'b', b: 'c', count: 1 },
-    { a: 'a', b: 'd', count: 1 },
+    { a: 'a', b: 'b', count: 3 },
     { a: 'a', b: 'c', count: 1 },
+    { a: 'a', b: 'd', count: 1 },
+    { a: 'b', b: 'c', count: 1 },
   ])
-  assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['b', 'a', 'd', 'e', 'c'])
+  assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['a', 'b', 'c', 'd', 'e'])
   assert.equal(result.possiblePairs, 10)
   assert.equal(result.papers.length, 5)
-})
 
-test('the chart is given nodes in roster order, index pairs, and the groups in use', () => {
-  const view = buildNetworkView(span(2024, 2026, SPAN_PAPERS.filter((entry) => entry.pmid !== '5')).result)
-  assert.deepEqual(view.nodes.map((node) => [node.shortName, node.slug, node.color]), [
-    ['Baker', 'ben-baker', '#257de0'],
-    ['Ada Able', 'ada-able', '#f47230'],
-    ['Dunn', 'di-dunn', '#f47230'],
-    ['Cole', 'cy-cole', '#00b894'],
-  ])
-  assert.deepEqual(view.links, [[0, 1, 3], [0, 3, 1], [1, 2, 1], [1, 3, 1]])
-  // Eve is the only investigator without a site and is not on a paper here.
-  assert.deepEqual(view.groups.map((group) => group.label), ['University Hospital', 'Victoria Hospital', 'PhD scientists'])
+  // Someone with no paper in the span is not counted, and research staff never are.
+  const { result: quiet } = span(2024, 2024, [paper(1, 2024, ['a', 'b', 's']), paper(2, 2025, ['c', 'd'])])
+  assert.deepEqual(quiet.investigators.map((investigator) => investigator.id), ['a', 'b'])
+  assert.deepEqual([quiet.totals.papers, quiet.pairs.length, quiet.possiblePairs], [1, 1, 1])
 })
 
 test('the letter opens with the counts of papers, as "we"', () => {
@@ -462,7 +339,7 @@ test('the letter follows the rules for its copy', () => {
 
   const people = letter.sections.flatMap((section) => section.people || [])
   const copy = [
-    letter.name, letter.title, letter.subtitle, letter.greeting, letter.intro, letter.thanks, letter.signOff, ...letter.closing,
+    letter.name, letter.title, letter.subtitle, letter.thanks, letter.signOff, ...letter.closing,
     ...letter.sections.flatMap((section) => [
       section.heading,
       ...(section.paragraphs || []),
