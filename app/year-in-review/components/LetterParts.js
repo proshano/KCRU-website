@@ -99,13 +99,12 @@ export function FlakeSlot({ reference, indexOf, className = '', caption = false 
 }
 
 /** Findings as a list: the snowflake of the paper, what was studied, where it was published,
- *  what the paper found, and who of us was on it. `wide` sets them in two columns where there
- *  is room. */
-export function Findings({ heading, findings, indexOf, photoOf, wide = false }) {
+ *  what the paper found, and who of us was on it. */
+export function Findings({ heading, findings, indexOf, photoOf }) {
   return (
     <div>
       {heading && <h3 className={`${display.className} mb-4 text-[2rem] leading-tight text-white print:text-xl print:text-[#1a1a1a]`}>{heading}</h3>}
-      <dl className={wide ? 'gap-x-16 lg:grid lg:grid-cols-2' : ''}>
+      <dl>
         {findings.map(({ topic, text, papers, team, credit }) => (
           <div key={topic} className="flex items-center gap-5 border-t border-white/15 py-6 break-inside-avoid sm:gap-7 print:border-black/15">
             <div className="flex w-[84px] shrink-0 flex-col items-center gap-2 print:hidden sm:w-[104px]">

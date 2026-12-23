@@ -305,7 +305,7 @@ function Story({ section, indexOf, photoOf }) {
         {listed && (
           <div className={`mt-10 grid gap-x-16 gap-y-12 ${section.lists.length > 1 ? 'lg:grid-cols-2' : ''}`}>
             {section.lists.map((list, index) => (
-              <Findings key={list.heading || index} heading={list.heading} findings={list.findings} indexOf={indexOf} photoOf={photoOf} wide={section.lists.length === 1} />
+              <Findings key={list.heading || index} heading={list.heading} findings={list.findings} indexOf={indexOf} photoOf={photoOf} />
             ))}
           </div>
         )}
