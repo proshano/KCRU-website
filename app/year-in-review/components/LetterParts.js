@@ -5,41 +5,27 @@ import { display } from '../display'
 import PersonCrystal from './PersonCrystal'
 
 // Pieces of the holiday letter at `/year-in-review`. `pieces` are what `resolveLetter` makes
-// of a text: `{ text }` and `{ references }` in turn. An element with `data-flake` is where
-// the storm puts the snowflake of that paper (see stormEngine.js). Every link to another page
-// opens in a new tab, so a reader keeps their place in the letter.
+// of a text: `{ text }`, with the `paper` it opens when it is a link. An element with
+// `data-flake` is where the storm puts the snowflake of that paper (see stormEngine.js).
+// Every link to another page opens in a new tab, so a reader keeps their place in the letter.
 
-/** A text with its citations as small numbers. Each number opens its paper. */
-export function Cited({ pieces }) {
-  return pieces.map((piece, index) => (
-    piece.references ? <Citations key={index} references={piece.references} /> : piece.text
+/** A text with its links. Each one opens the paper its words are about. A link of one word,
+ *  such as "Dial-Frac", stays on one line. */
+export function Linked({ pieces }) {
+  return pieces.map(({ text, paper }, index) => (
+    paper?.href ? (
+      <a
+        key={index}
+        href={paper.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={paper.title}
+        className={`text-[#ffd591] underline decoration-[#ffd591]/45 decoration-1 underline-offset-[3px] hover:decoration-[#ffd591] print:text-purple print:decoration-purple/40 ${text.includes(' ') ? '' : 'whitespace-nowrap'}`}
+      >
+        {text}
+      </a>
+    ) : text
   ))
-}
-
-function Citations({ references }) {
-  return (
-    <sup className="ml-px whitespace-nowrap text-[0.65em] font-semibold leading-none">
-      {references.map((reference, index) => (
-        <span key={reference.number}>
-          {index > 0 && ', '}
-          {reference.href ? (
-            <a
-              href={reference.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={reference.title}
-              aria-label={`Reference ${reference.number}: ${reference.title}`}
-              className="text-[#ffd591] hover:underline print:text-purple"
-            >
-              {reference.number}
-            </a>
-          ) : (
-            reference.number
-          )}
-        </span>
-      ))}
-    </sup>
-  )
 }
 
 // American rules put a comma before the "and", as the rest of the site does.
@@ -74,24 +60,24 @@ export function StoryTeam({ team, photoOf }) {
 }
 
 /** Room for the snowflake of one paper, which links to the paper. */
-export function FlakeSlot({ reference, indexOf, className = '', caption = false }) {
-  const index = indexOf.get(reference.id)
+export function FlakeSlot({ paper, indexOf, className = '', caption = false }) {
+  const index = indexOf.get(paper.id)
   if (index === undefined) return null
   return (
     <a
-      href={reference.href || undefined}
+      href={paper.href || undefined}
       target="_blank"
       rel="noopener noreferrer"
-      title={reference.title}
-      aria-label={`${reference.title}. ${reference.journal}, ${reference.year}`}
+      title={paper.title}
+      aria-label={`${paper.title}. ${paper.journal}, ${paper.year}`}
       className={`block rounded-full text-center outline-none focus-visible:ring-2 focus-visible:ring-white print:hidden ${className}`}
     >
       <span data-flake={index} className="block aspect-square w-full" />
       {caption && (
         <span className="mt-2 block text-[13px] leading-snug text-[#b7a9d3]">
-          <span className="font-semibold text-white">{[reference.journalName, reference.year].filter(Boolean).join(', ')}</span>
+          <span className="font-semibold text-white">{[paper.journal, paper.year].filter(Boolean).join(', ')}</span>
           <br />
-          {countOfUs(reference.investigators.length)}
+          {countOfUs(paper.investigators.length)}
         </span>
       )}
     </a>
@@ -108,16 +94,16 @@ export function Findings({ heading, findings, indexOf, photoOf }) {
         {findings.map(({ topic, text, papers, team, credit }) => (
           <div key={topic} className="flex items-center gap-5 border-t border-white/15 py-6 break-inside-avoid sm:gap-7 print:border-black/15">
             <div className="flex w-[84px] shrink-0 flex-col items-center gap-2 print:hidden sm:w-[104px]">
-              {papers.map((reference) => (
-                <FlakeSlot key={reference.number} reference={reference} indexOf={indexOf} className={papers.length > 1 ? 'w-[66px] sm:w-[78px]' : 'w-full'} />
+              {papers.map((paper) => (
+                <FlakeSlot key={paper.id} paper={paper} indexOf={indexOf} className={papers.length > 1 ? 'w-[66px] sm:w-[78px]' : 'w-full'} />
               ))}
             </div>
             <div data-hush className="min-w-0">
               <dt className="text-[17px] font-semibold leading-snug text-white print:text-[#1a1a1a]">{topic}</dt>
               <dd className="m-0 mt-1 text-sm leading-snug text-[#ffd591] print:text-[#555]">
-                {papers.map((reference) => [reference.journalName, reference.year].filter(Boolean).join(', ')).join('; ')}
+                {papers.map((paper) => [paper.journal, paper.year].filter(Boolean).join(', ')).join('; ')}
               </dd>
-              <dd className="m-0 mt-2 text-pretty leading-relaxed text-[#d9cfec] print:text-[#444]"><Cited pieces={text} /></dd>
+              <dd className="m-0 mt-2 text-pretty leading-relaxed text-[#d9cfec] print:text-[#444]"><Linked pieces={text} /></dd>
               {credit && (
                 <dd className="m-0 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm leading-snug text-[#b7a9d3] print:mt-1 print:text-[#555]">
                   <Faces team={team} photoOf={photoOf} size="h-8 w-8" />
@@ -143,7 +129,7 @@ export function PeopleNews({ people }) {
             <Link href={`/team/${person.slug}`} prefetch={false} target="_blank" className="hover:underline underline-offset-4 decoration-1">{person.name}</Link>
           </h3>
           <p data-hush className="mx-auto mt-3 max-w-[27rem] text-pretty text-[15.5px] leading-[1.7] text-[#cfc4e4] print:mt-1 print:text-[10.5px] print:leading-normal print:text-[#444]">
-            <Cited pieces={person.text} />
+            <Linked pieces={person.text} />
           </p>
         </li>
       ))}
@@ -170,34 +156,5 @@ export function PairTable({ pairs, nameOf }) {
         ))}
       </tbody>
     </table>
-  )
-}
-
-/** Every cited paper, numbered as in the letter. */
-export function References({ references }) {
-  return (
-    <ol className="mt-4 list-none gap-x-12 p-0 text-[13px] leading-snug text-[#555] md:columns-2 print:columns-2 print:gap-x-6 print:text-[11px]">
-      {references.map((reference) => (
-        <li key={reference.number} className="mb-3 flex gap-2.5 break-inside-avoid">
-          <span className="w-5 shrink-0 text-right font-semibold tabular-nums text-purple">{reference.number}</span>
-          <span>
-            {reference.href ? (
-              <a href={reference.href} target="_blank" rel="noopener noreferrer" className="font-medium text-[#1a1a1a] hover:text-purple hover:underline underline-offset-2">
-                {reference.title}
-              </a>
-            ) : (
-              <span className="font-medium text-[#1a1a1a]">{reference.title}</span>
-            )}
-            . {[reference.journal, reference.year].filter(Boolean).join(', ')}.
-            {reference.investigators.map(({ name, slug }, index) => (
-              <span key={slug}>
-                {index ? ', ' : ' '}
-                <Link href={`/team/${slug}`} prefetch={false} target="_blank" className="font-semibold text-purple hover:underline underline-offset-2">{name}</Link>
-              </span>
-            ))}
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }

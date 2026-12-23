@@ -288,56 +288,62 @@ test('the opening says how often we published when that is every few days', () =
   }
 })
 
-test('citations become numbers in reading order, and a paper keeps the number it was given first', () => {
-  const { source } = span(2024, 2026, SPAN_PAPERS)
+test('a link in the copy opens its paper, and its words stay when the paper has left the list', () => {
+  // Some records hold a PII in front of the DOI, and paper 5 has no DOI.
+  const { source } = span(2024, 2026, SPAN_PAPERS.map((entry) => ({
+    ...entry,
+    doi: { 1: 'pii: s0272-6386(26)01084-x. 10.1000/p1', 3: '10.1000/s3(24)3', 5: '' }[entry.pmid] ?? entry.doi,
+  })))
   const letter = {
     sections: [
       {
         id: 'story',
         heading: 'A story',
         // 999 is not on the publication list.
-        paragraphs: ['First.[[10.1000/P4]] Second.[[2 10.1000/p4]] Third.[[999]] End.'],
+        paragraphs: ['[The first](10.1000/P4) and [a second](2) (of three), [the first again](4), and [a third](999).'],
         lists: [
-          { heading: 'Worked', findings: [{ topic: 'A finding', text: 'Found.[[1]]', led: 'ada-able', authors: ['ben-baker', 'cy-cole', 'left-the-roster'] }] },
-          { findings: [{ topic: 'Another', text: 'Also.[[3]]', investigators: ['di-dunn'] }] },
+          { heading: 'Worked', findings: [{ topic: 'A finding', text: 'It [worked](1).', led: 'ada-able', authors: ['ben-baker', 'cy-cole', 'left-the-roster'] }] },
+          { findings: [{ topic: 'Another', text: 'It [did not](10.1000/s3(24)3) (at all).', investigators: ['di-dunn'] }] },
         ],
       },
-      { id: 'news', heading: 'News', people: [{ slug: 'cy-cole', text: 'wrote.[[2]]' }, { slug: 'left-the-roster', text: 'wrote.' }] },
+      { id: 'news', heading: 'News', people: [{ slug: 'cy-cole', text: 'Cy wrote [one](2).' }, { slug: 'left-the-roster', text: 'wrote.' }] },
     ],
-    closing: ['Goodbye.[[5]]'],
+    closing: ['[Goodbye](5).'],
   }
-  const { sections: [story, news], closing, references } = resolveLetter(letter, source)
-  const numbers = (pieces) => pieces.map((piece) => piece.text ?? piece.references.map((reference) => reference.number))
+  const { sections: [story, news], closing } = resolveLetter(letter, source)
+  const linked = (pieces) => pieces.map(({ text, paper }) => (paper ? [text, paper.title] : text))
 
-  assert.deepEqual(numbers(story.paragraphs[0]), ['First.', [1], ' Second.', [1, 2], ' Third.', ' End.'])
-  assert.deepEqual(story.lists.map(({ heading, findings }) => [heading, findings[0].topic, numbers(findings[0].text), findings[0].papers.length]), [
-    ['Worked', 'A finding', ['Found.', [3]], 1],
-    ['', 'Another', ['Also.', [4]], 1],
+  assert.deepEqual(linked(story.paragraphs[0]), [
+    ['The first', 'Paper 4'], ' and ', ['a second', 'Paper 2'], ' (of three), ', ['the first again', 'Paper 4'], ', and ', 'a third', '.',
+  ])
+  assert.deepEqual(story.lists.map(({ heading, findings }) => [heading, findings[0].topic, linked(findings[0].text), findings[0].papers.length]), [
+    ['Worked', 'A finding', ['It ', ['worked', 'Paper 1'], '.'], 1],
+    ['', 'Another', ['It ', ['did not', 'Paper 3'], ' (at all).'], 1],
   ])
   // Each finding says who of us was on its paper, and in what part.
   assert.deepEqual(story.lists.map(({ findings }) => [findings[0].credit, findings[0].team.map((person) => person.slug)]), [
     ['Led by Ada Able, with Ben Baker and Cy Cole', ['ada-able', 'ben-baker', 'cy-cole']],
     ['Di Dunn, investigator', ['di-dunn']],
   ])
-  assert.deepEqual(story.papers.map((reference) => reference.number), [1, 2, 3, 4])
-  assert.deepEqual(news.people.map((person) => [person.name, numbers(person.text)]), [['Cy Cole', ['wrote.', [2]]]])
-  assert.deepEqual(numbers(closing[0]), ['Goodbye.', [5]])
+  assert.deepEqual(story.papers.map((paper) => paper.title), ['Paper 4', 'Paper 2', 'Paper 1', 'Paper 3'])
+  assert.deepEqual(news.people.map((person) => [person.name, linked(person.text)]), [['Cy Cole', ['Cy wrote ', ['one', 'Paper 2'], '.']]])
+  assert.deepEqual(linked(closing[0]), [['Goodbye', 'Paper 5'], '.'])
 
   // The faces beside a story are the investigators on its papers. The news lists everyone itself.
   assert.deepEqual(story.team.map((person) => person.name), ['Ada Able', 'Ben Baker', 'Cy Cole', 'Di Dunn'])
   assert.deepEqual(news.team, [])
 
-  assert.deepEqual(references.map((reference) => [reference.number, reference.title]), [
-    [1, 'Paper 4'], [2, 'Paper 2'], [3, 'Paper 1'], [4, 'Paper 3'], [5, 'Paper 5'],
+  // A link goes to the paper itself, by its DOI, and to PubMed only when it has none.
+  assert.deepEqual([...story.papers, closing[0][0].paper].map((paper) => paper.href), [
+    'https://doi.org/10.1000/p4', 'https://doi.org/10.1000/p2', 'https://doi.org/10.1000/p1', 'https://doi.org/10.1000/s3(24)3',
+    'https://pubmed.ncbi.nlm.nih.gov/5/',
   ])
-  assert.deepEqual(references[0], {
-    number: 1,
+  assert.deepEqual(story.papers[0], {
     id: 'doi:10.1000/p4',
     title: 'Paper 4',
     journal: 'Kidney International',
-    journalName: 'Kidney International',
     year: 2026,
-    href: 'https://pubmed.ncbi.nlm.nih.gov/4/',
+    href: 'https://doi.org/10.1000/p4',
     investigators: [{ name: 'Ada Able', slug: 'ada-able' }, { name: 'Di Dunn', slug: 'di-dunn' }],
   })
 })
@@ -355,7 +361,6 @@ test('the letter follows the rules for its copy', () => {
       section.heading,
       ...(section.paragraphs || []),
       ...(section.lists || []).flatMap(({ heading, findings }) => [...(heading ? [heading] : []), ...findings.flatMap(({ topic, text }) => [topic, text])]),
-      ...(section.note ? [section.note] : []),
     ]),
     ...LETTER_SUBJECTS.map((subject) => subject.label),
     ...people.map((person) => person.text),
@@ -372,24 +377,27 @@ test('the letter follows the rules for its copy', () => {
       /\b\w+n[’']t\b|\b\w+[’'](?:re|ve|ll|m)\b|\b(?:it|that|there|here|what|who|let)[’']s\b/i,
       `contraction in: ${text}`
     )
-    // A citation is one or more PMIDs or DOIs, straight after the sentence it supports.
-    for (const [marker, inside] of text.matchAll(/\s*\[\[?([^\]]*)\]\]?/g)) {
-      assert.match(marker, /^\[\[.+\]\]$/, `malformed citation in: ${text}`)
-      for (const identifier of inside.split(' ')) assert.match(identifier, /^(?:\d{7,8}|10\.\d{4,}\/\S+)$/, identifier)
-    }
+    // A link is a few words of a sentence, never all of it, with the PMID or DOI of one paper.
+    const plain = text.replace(/\[([^[\]]+)\]\((?:\d{7,8}|10\.\d{4,}\/[^\s()]+)\)/g, (_, words) => {
+      assert.match(words, /^\S.*\S$/, `a space at the edge of the link "${words}"`)
+      assert.ok(words.split(' ').length <= 8 && !/[.!?]$/.test(words), `a long link: ${words}`)
+      return words
+    })
+    assert.doesNotMatch(plain, /[[\]]/, `malformed link in: ${text}`)
   }
 
-  // Everyone is in the news once, by surname, with a paper to show for it and no pronoun.
+  // Everyone is in the news once, by surname, with a link to a paper and no pronoun.
   const surnames = people.map(({ slug }) => slug.split('-').pop())
   assert.equal(new Set(surnames).size, people.length)
   assert.deepEqual(surnames, [...surnames].sort())
   for (const { slug, text } of people) {
-    assert.match(text, /\[\[/, slug)
+    assert.match(text, /\]\(/, slug)
     assert.doesNotMatch(text, /\b(?:he|she|him|his|her|hers)\b/i, slug)
   }
   // A misspelled name in a finding would drop the person without an error.
   const findings = letter.sections.flatMap((section) => section.lists || []).flatMap((list) => list.findings)
-  for (const { topic, led, authors = [], investigators = [] } of findings) {
+  for (const { topic, text, led, authors = [], investigators = [] } of findings) {
+    assert.match(text, /\]\(/, topic)
     const named = [...(led ? [led] : []), ...authors, ...investigators]
     assert.ok(named.length, topic)
     for (const slug of named) assert.ok(people.some((person) => person.slug === slug), `${topic}: ${slug}`)

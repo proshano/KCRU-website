@@ -7,7 +7,7 @@ import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/li
 import { buildYearsInReview, pluralize } from '@/lib/yearInReview'
 import { buildLetterOpening, buildStorm, resolveLetter, seatPeople, yearInReviewLetter } from '@/lib/yearInReviewLetter'
 import Crystal from './components/Crystal'
-import { Cited, Findings, FlakeSlot, PairTable, PeopleNews, References, StoryTeam } from './components/LetterParts'
+import { Findings, FlakeSlot, Linked, PairTable, PeopleNews, StoryTeam } from './components/LetterParts'
 import MusicBox from './components/MusicBox'
 import Storm from './components/Storm'
 import Together from './components/Together'
@@ -23,13 +23,12 @@ export const revalidate = 3600
 const FRAME = 'mx-auto w-full max-w-[84rem] px-6 md:px-12'
 const PROSE = 'text-pretty text-[17px] leading-[1.75] text-[#d9cfec] print:text-[#333]'
 const HEADING = `${display.className} break-after-avoid text-balance text-[clamp(2.5rem,5.4vw,4.75rem)] leading-[1.02] tracking-[-0.01em] text-white print:text-[#1a1a1a]`
-const SMALL_HEADING = 'text-sm font-semibold text-[#6b6b6b]'
 // A part of the letter that stays on the screen for a while, so the snow has time to land.
 const HELD = 'relative print:!h-auto'
 const HOLD = 'sticky top-0 flex min-h-[100svh] flex-col justify-center print:static print:min-h-0 print:py-6'
 
 // The stories told before the circle of faces, and between it and the subjects. Any other
-// comes after the subjects. The copy lists them in this order, which numbers the references.
+// comes after the subjects.
 const EARLY = ['trials', 'donors']
 const MIDDLE = ['genetics']
 // The stories told in words alone, without the snowflakes of their papers.
@@ -58,7 +57,6 @@ const loadLetter = cache(async () => {
     opening: buildLetterOpening(review),
     copy: resolveLetter(letter, source),
     photoOf: new Map(researchers.map(({ slug, photo }) => [slug?.current || slug, avatarUrlFor(photo, 160)])),
-    unfinished: new Date().getUTCFullYear() === letter.toYear,
     settings: settingsRaw || {},
   }
 })
@@ -88,7 +86,7 @@ export async function generateMetadata() {
 }
 
 export default async function HolidayLetterPage() {
-  const { letter, review, storm, opening, copy, photoOf, unfinished, settings } = await loadLetter()
+  const { letter, review, storm, opening, copy, photoOf, settings } = await loadLetter()
   const { totals, investigators, pairs } = review
   if (!totals.publications) return notFound()
 
@@ -138,7 +136,7 @@ export default async function HolidayLetterPage() {
                   <div data-number={count} data-year={year} className="mx-auto h-[19svh] w-[70vw] sm:h-[38svh] sm:w-full print:hidden" aria-hidden="true" />
                   <p className={`${styles.landed} mt-[1.6svh] text-lg text-white sm:mt-[4svh] sm:text-xl print:text-[#1a1a1a]`}>
                     <span className="sr-only print:not-sr-only">{pluralize(count, 'publication')} in </span>
-                    {year}{unfinished && year === letter.toYear ? ', so far' : ''}
+                    {year}
                   </p>
                 </li>
               ))}
@@ -226,7 +224,7 @@ export default async function HolidayLetterPage() {
             <div className={FRAME}>
               <div data-hush className="max-w-[56rem]">
                 <h2 id={`letter-${news.id}`} className={HEADING}>{news.heading}</h2>
-                {news.paragraphs.map((paragraph, index) => <p key={index} className={`${PROSE} mt-6 max-w-[42rem]`}><Cited pieces={paragraph} /></p>)}
+                {news.paragraphs.map((paragraph, index) => <p key={index} className={`${PROSE} mt-6 max-w-[42rem]`}><Linked pieces={paragraph} /></p>)}
               </div>
               <PeopleNews people={news.people} />
             </div>
@@ -242,7 +240,7 @@ export default async function HolidayLetterPage() {
         <section className="pb-[26svh] pt-[4svh] print:py-6">
           <div data-hush className="mx-auto max-w-[44rem] space-y-6 px-6 text-center">
             <h2 className={HEADING}>{letter.thanks}</h2>
-            {copy.closing.map((paragraph, index) => <p key={index} className={`${PROSE} !text-balance`}><Cited pieces={paragraph} /></p>)}
+            {copy.closing.map((paragraph, index) => <p key={index} className={`${PROSE} !text-balance`}><Linked pieces={paragraph} /></p>)}
             <p className={`${display.className} pt-6 text-white print:text-[#1a1a1a]`}>
               <span className="block text-[clamp(2.4rem,5vw,4.2rem)] leading-tight">{letter.signOff}</span>
               <span className="block text-[clamp(1.35rem,2.4vw,2rem)] leading-tight">{unitName}</span>
@@ -254,15 +252,6 @@ export default async function HolidayLetterPage() {
           <path d="M0 74C160 40 350 36 560 66C760 94 930 98 1110 70C1240 50 1350 48 1440 62V110H0Z" fill="#fafaf8" />
         </svg>
       </Storm>
-
-      <footer className="mx-auto w-full max-w-[72rem] px-6 pt-10 md:px-12">
-        {copy.references.length > 0 && (
-          <section aria-labelledby="letter-references">
-            <h2 id="letter-references" className={SMALL_HEADING}>References</h2>
-            <References references={copy.references} />
-          </section>
-        )}
-      </footer>
     </article>
   )
 }
@@ -279,7 +268,7 @@ const SLOT_WIDTHS = {
 function Story({ section, indexOf, photoOf }) {
   const listed = section.lists.length > 0
   const plain = PLAIN.includes(section.id)
-  const paragraphs = section.paragraphs.map((paragraph, index) => <p key={index} className={PROSE}><Cited pieces={paragraph} /></p>)
+  const paragraphs = section.paragraphs.map((paragraph, index) => <p key={index} className={PROSE}><Linked pieces={paragraph} /></p>)
   return (
     <section aria-labelledby={`letter-${section.id}`} className="py-[14svh] print:py-6">
       <div className={`${FRAME} ${listed ? '' : `grid gap-x-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${plain ? 'gap-y-6' : 'items-center gap-y-10'}`}`}>
@@ -291,10 +280,10 @@ function Story({ section, indexOf, photoOf }) {
         {plain && <div data-hush className="max-w-[40rem] space-y-5 lg:pt-3">{paragraphs}</div>}
         {!listed && !plain && section.papers.length > 0 && (
           <div className="order-first flex flex-wrap items-center justify-center gap-x-6 gap-y-8 lg:order-none print:hidden">
-            {section.papers.map((reference, index) => (
+            {section.papers.map((paper, index) => (
               <FlakeSlot
-                key={reference.number}
-                reference={reference}
+                key={paper.id}
+                paper={paper}
                 indexOf={indexOf}
                 caption
                 className={SLOT_WIDTHS[section.papers.length]?.[index] ?? 'w-[40%] max-w-[15rem]'}
@@ -309,7 +298,6 @@ function Story({ section, indexOf, photoOf }) {
             ))}
           </div>
         )}
-        {section.note && <p className="mt-6 max-w-[52rem] text-pretty text-sm leading-relaxed text-[#b7a9d3] print:text-[#555]">{section.note}</p>}
       </div>
     </section>
   )
