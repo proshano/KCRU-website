@@ -386,9 +386,9 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
       const box = boxOf(element)
       if (box.y < height && box.y + box.height > 0) hushes.push(box)
     }
-    // Dawn comes up over the last screen and a half.
+    // Dawn comes up over the last screen, late enough that the thanks are read on a dark sky.
     const left = boxOf(root)
-    const light = Math.max(0, Math.min(1, 1 - (left.y + left.height - height) / (height * 1.5)))
+    const light = Math.max(0, Math.min(1, 1 - (left.y + left.height - height) / (height * 0.9)))
     if (dawn) dawn.style.opacity = (light * light * (3 - 2 * light)).toFixed(3)
     const kind = active?.dataset.formation
     strength += ((kind === 'storm' ? 1 : 0) - strength) * (still ? 1 : ease(1.8, dt))

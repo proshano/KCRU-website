@@ -244,13 +244,7 @@ test('papers and conference abstracts count alike, and a repeat counts for nothi
   const { result } = span(2024, 2026, SPAN_PAPERS)
   assert.deepEqual(result.years, [{ year: 2024, count: 1 }, { year: 2025, count: 2 }, { year: 2026, count: 3 }])
   assert.deepEqual(result.totals, { publications: 6, shared: 5, journals: 3 })
-  assert.deepEqual(result.pairs, [
-    { a: 'a', b: 'b', count: 3 },
-    { a: 'a', b: 'c', count: 1 },
-    { a: 'a', b: 'd', count: 1 },
-    { a: 'b', b: 'c', count: 1 },
-    { a: 'c', b: 'd', count: 1 },
-  ])
+  assert.equal(result.pairs, 5)
   assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['a', 'b', 'c', 'd', 'e'])
   assert.equal(result.possiblePairs, 10)
   assert.equal(result.publications.length, 6)
@@ -258,7 +252,7 @@ test('papers and conference abstracts count alike, and a repeat counts for nothi
   // Someone who published nothing in the span is not counted, and research staff never are.
   const { result: quiet } = span(2024, 2024, [paper(1, 2024, ['a', 'b', 's']), paper(2, 2025, ['c', 'd'])])
   assert.deepEqual(quiet.investigators.map((investigator) => investigator.id), ['a', 'b'])
-  assert.deepEqual([quiet.totals.publications, quiet.pairs.length, quiet.possiblePairs], [1, 1, 1])
+  assert.deepEqual([quiet.totals.publications, quiet.pairs, quiet.possiblePairs], [1, 1, 1])
 })
 
 test('the letter opens with the counts of publications, as "we"', () => {
@@ -277,7 +271,7 @@ test('the opening says how often we published when that is every few days', () =
     fromYear: 2024,
     toYear: 2026,
     totals: { publications: 323, shared: 0, journals: 114 },
-    pairs: [],
+    pairs: 0,
   }
   assert.deepEqual(buildLetterOpening(review), [
     'From 2024 to 2026, we had 323 publications in 114 journals. That is about one every three days.',
@@ -308,7 +302,7 @@ test('a link in the copy opens its paper, and its words stay when the paper has 
       },
       { id: 'news', heading: 'News', people: [{ slug: 'cy-cole', text: 'Cy wrote [one](2).' }, { slug: 'left-the-roster', text: 'wrote.' }] },
     ],
-    closing: ['[Goodbye](5).'],
+    closing: ['[Goodbye](5), and [visit](https://example.org).'],
   }
   const { sections: [story, news], closing } = resolveLetter(letter, source)
   const linked = (pieces) => pieces.map(({ text, paper }) => (paper ? [text, paper.title] : text))
@@ -327,7 +321,9 @@ test('a link in the copy opens its paper, and its words stay when the paper has 
   ])
   assert.deepEqual(story.papers.map((paper) => paper.title), ['Paper 4', 'Paper 2', 'Paper 1', 'Paper 3'])
   assert.deepEqual(news.people.map((person) => [person.name, linked(person.text)]), [['Cy Cole', ['Cy wrote ', ['one', 'Paper 2'], '.']]])
-  assert.deepEqual(linked(closing[0]), [['Goodbye', 'Paper 5'], '.'])
+  assert.deepEqual(linked(closing[0].slice(0, 2)), [['Goodbye', 'Paper 5'], ', and '])
+  // The thanks can link to another site.
+  assert.deepEqual(closing[0].slice(2), [{ text: 'visit', href: 'https://example.org' }, { text: '.' }])
 
   // The faces beside a story are the investigators on its papers. The news lists everyone itself.
   assert.deepEqual(story.team.map((person) => person.name), ['Ada Able', 'Ben Baker', 'Cy Cole', 'Di Dunn'])
@@ -378,7 +374,11 @@ test('the letter follows the rules for its copy', () => {
       `contraction in: ${text}`
     )
     // A link is a few words of a sentence, never all of it, with the PMID or DOI of one paper.
-    const plain = text.replace(/\[([^[\]]+)\]\((?:\d{7,8}|10\.\d{4,}\/[^\s()]+)\)/g, (_, words) => {
+    // Only the thanks may link to another site.
+    const links = letter.closing.includes(text)
+      ? /\[([^[\]]+)\]\(https:\/\/[^\s()]+\)/g
+      : /\[([^[\]]+)\]\((?:\d{7,8}|10\.\d{4,}\/[^\s()]+)\)/g
+    const plain = text.replace(links, (_, words) => {
       assert.match(words, /^\S.*\S$/, `a space at the edge of the link "${words}"`)
       assert.ok(words.split(' ').length <= 8 && !/[.!?]$/.test(words), `a long link: ${words}`)
       return words

@@ -53,15 +53,17 @@ export default function MusicBox() {
   return (
     <div className="print:hidden">
       <div ref={button} className="mt-8">
-        <button type="button" onClick={playing ? end : play} className="inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-full bg-white px-5 text-[15px] font-semibold text-[#1b1038] transition hover:bg-[#ffe3b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <button type="button" onClick={playing ? end : play} className="inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-full bg-white px-6 text-[17px] font-semibold text-[#1b1038] transition hover:bg-[#ffe3b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
             {playing ? <path d="M3 3h10v10H3z" /> : <path d="M4 2.5v11L13.5 8z" />}
           </svg>
           {playing ? 'Stop the music' : 'Play it as a music box'}
         </button>
       </div>
-      <p className="mt-4 max-w-md text-balance text-[13px] leading-relaxed text-[#b7a9d3]">
-        Each of us is a note. A publication we share is a chord, and each bar is a month.
+      <p className="mt-5 text-pretty text-[17px] leading-relaxed text-[#ece6f7] sm:text-lg sm:leading-relaxed">
+        <span className="sm:block">Each of us has our own musical note.</span>{' '}
+        <span className="sm:block">When we publish together, our notes play together.</span>{' '}
+        <span className="sm:block">The tune runs from January {papers[0].year} to December {papers.at(-1).year}.</span>
       </p>
       {playing && away && (
         <div data-control className="fixed left-1/2 top-4 z-50 flex w-[min(23rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-4 rounded-full border border-white/20 bg-[#1a0f36]/90 py-2 pl-5 pr-2 text-sm text-white shadow-2xl backdrop-blur-md">

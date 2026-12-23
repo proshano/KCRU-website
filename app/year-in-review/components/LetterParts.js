@@ -1,25 +1,24 @@
 import Link from 'next/link'
-import { pluralize } from '@/lib/yearInReview'
 import { countOfUs } from '@/lib/yearInReviewLetter'
 import { display } from '../display'
 import PersonCrystal from './PersonCrystal'
 
 // Pieces of the holiday letter at `/year-in-review`. `pieces` are what `resolveLetter` makes
-// of a text: `{ text }`, with the `paper` it opens when it is a link. An element with
+// of a text: `{ text }`, with the `paper` or the `href` it opens when it is a link. An element with
 // `data-flake` is where the storm puts the snowflake of that paper (see stormEngine.js).
 // Every link to another page opens in a new tab, so a reader keeps their place in the letter.
 
-/** A text with its links. Each one opens the paper its words are about. A link of one word,
- *  such as "Dial-Frac", stays on one line. */
+/** A text with its links. Each one opens the paper or the site its words are about. A link of
+ *  one word, such as "Dial-Frac", stays on one line. */
 export function Linked({ pieces }) {
-  return pieces.map(({ text, paper }, index) => (
-    paper?.href ? (
+  return pieces.map(({ text, paper, href = paper?.href }, index) => (
+    href ? (
       <a
         key={index}
-        href={paper.href}
+        href={href}
         target="_blank"
         rel="noopener noreferrer"
-        title={paper.title}
+        title={paper?.title}
         className={`text-[#ffd591] underline decoration-[#ffd591]/45 decoration-1 underline-offset-[3px] hover:decoration-[#ffd591] print:text-purple print:decoration-purple/40 ${text.includes(' ') ? '' : 'whitespace-nowrap'}`}
       >
         {text}
@@ -134,27 +133,5 @@ export function PeopleNews({ people }) {
         </li>
       ))}
     </ul>
-  )
-}
-
-/** Pairs of us with the number of publications they shared. */
-export function PairTable({ pairs, nameOf }) {
-  return (
-    <table className="w-full text-sm">
-      <thead className="sr-only">
-        <tr>
-          <th scope="col">Investigators</th>
-          <th scope="col">Shared publications</th>
-        </tr>
-      </thead>
-      <tbody>
-        {pairs.map((pair) => (
-          <tr key={`${pair.a}-${pair.b}`} className="border-t border-black/[0.06] first:border-t-0">
-            <td className="py-1.5 pr-3 text-[#333]">{nameOf.get(pair.a)} and {nameOf.get(pair.b)}</td>
-            <td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums text-[#1a1a1a]">{pluralize(pair.count, 'publication')}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

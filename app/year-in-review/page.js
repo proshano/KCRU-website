@@ -7,7 +7,7 @@ import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/li
 import { buildYearsInReview, pluralize } from '@/lib/yearInReview'
 import { buildLetterOpening, buildStorm, resolveLetter, seatPeople, yearInReviewLetter } from '@/lib/yearInReviewLetter'
 import Crystal from './components/Crystal'
-import { Findings, FlakeSlot, Linked, PairTable, PeopleNews, StoryTeam } from './components/LetterParts'
+import { Findings, FlakeSlot, Linked, PeopleNews, StoryTeam } from './components/LetterParts'
 import MusicBox from './components/MusicBox'
 import Storm from './components/Storm'
 import Together from './components/Together'
@@ -87,13 +87,12 @@ export async function generateMetadata() {
 
 export default async function HolidayLetterPage() {
   const { letter, review, storm, opening, copy, photoOf, settings } = await loadLetter()
-  const { totals, investigators, pairs } = review
+  const { totals } = review
   if (!totals.publications) return notFound()
 
   const span = `${letter.fromYear} to ${letter.toYear}`
   const indexOf = new Map(storm.papers.map((paper, index) => [paper.id, index]))
   const journals = storm.journals.map((journal, index) => ({ ...journal, index })).filter(({ count }) => count > 0)
-  const nameOf = new Map(investigators.map((investigator) => [investigator.id, investigator.name]))
   const unitName = settings?.unitName || 'London Kidney Clinical Research'
   const news = copy.sections.find((section) => section.people.length > 0)
   const stories = copy.sections.filter((section) => section !== news)
@@ -176,18 +175,12 @@ export default async function HolidayLetterPage() {
         {tell((id) => EARLY.includes(id))}
 
         {/* Who with whom */}
-        {pairs.length > 0 && (
+        {opening[1] && (
           <section className="flex min-h-[100svh] items-center py-[12svh] print:min-h-0 print:py-6">
             <div className={FRAME}>
               <Together seats={seatPeople(storm)} period={`from ${span}`}>
-                <h2 className={HEADING}>Who wrote with whom</h2>
+                <h2 className={HEADING}>We worked together, a lot.</h2>
                 <p className={`${PROSE} mt-7`}>{opening[1]}</p>
-                <details className="mt-5 print:hidden">
-                  <summary className="cursor-pointer text-sm font-semibold text-[#ffd591]">All {pairs.length} pairs as a table</summary>
-                  <div className="mt-3 max-h-72 overflow-y-auto rounded-xl bg-white px-4 py-2">
-                    <PairTable pairs={pairs} nameOf={nameOf} />
-                  </div>
-                </details>
               </Together>
             </div>
           </section>
@@ -240,7 +233,7 @@ export default async function HolidayLetterPage() {
         <section className="pb-[26svh] pt-[4svh] print:py-6">
           <div data-hush className="mx-auto max-w-[44rem] space-y-6 px-6 text-center">
             <h2 className={HEADING}>{letter.thanks}</h2>
-            {copy.closing.map((paragraph, index) => <p key={index} className={`${PROSE} !text-balance`}><Linked pieces={paragraph} /></p>)}
+            {copy.closing.map((paragraph, index) => <p key={index} className={`${PROSE} !text-balance !text-white print:!text-[#333]`}><Linked pieces={paragraph} /></p>)}
             <p className={`${display.className} pt-6 text-white print:text-[#1a1a1a]`}>
               <span className="block text-[clamp(2.4rem,5vw,4.2rem)] leading-tight">{letter.signOff}</span>
               <span className="block text-[clamp(1.35rem,2.4vw,2rem)] leading-tight">{unitName}</span>
