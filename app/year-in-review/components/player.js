@@ -63,7 +63,7 @@ function limiter(context) {
 }
 
 /** Everything between the notes and the loudspeaker, for one context. */
-function createOrchestra(context) {
+export function createOrchestra(context) {
   const rate = Math.min(context.sampleRate, 48000) // more would only take longer to make
   const master = context.createGain()
   master.gain.value = MASTER

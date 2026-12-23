@@ -56,9 +56,13 @@ body:has([data-letter]) nav.sticky {
   position: static;
 }
 
+/* The band above the menu gives its room to the cover. */
+body:has([data-letter]) div:has(+ nav.sticky) {
+  display: none;
+}
+
 @media print {
   body:has([data-letter]) nav.sticky,
-  body:has([data-letter]) div:has(+ nav.sticky),
   body:has([data-letter]) main + footer {
     display: none;
   }

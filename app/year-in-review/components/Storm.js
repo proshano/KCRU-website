@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { growCrystals } from '@/lib/yearInReviewLetter'
 import styles from '../letter.module.css'
+import { createChimes } from './chimes'
 import Crystal from './Crystal'
+import { buildScore } from './score'
 import { StormContext, useStorm } from './stormContext'
 import { createStorm } from './stormEngine'
 
@@ -26,6 +28,7 @@ export default function Storm({ storm, photos, className = '', children }) {
 
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const chimes = createChimes(() => buildScore(storm.papers, storm.people.length).notes)
     const created = createStorm({
       canvas: canvas.current,
       front: front.current,
@@ -35,6 +38,11 @@ export default function Storm({ storm, photos, className = '', children }) {
       papers: storm.papers,
       still,
       onCatch: setCaught,
+      onTouch: (paper, pressed) => {
+        created.flash(paper, 0.8)
+        chimes.ring(storm.papers[paper].team, { pressed })
+      },
+      onOne: () => setTimeout(chimes.prepare, 300),
     })
     engine.current = created
     const onKey = (event) => {
@@ -44,6 +52,7 @@ export default function Storm({ storm, photos, className = '', children }) {
     return () => {
       window.removeEventListener('keydown', onKey)
       created.stop()
+      chimes.stop()
       engine.current = null
     }
   }, [crystals, storm])
@@ -98,7 +107,7 @@ function Caught({ caught, onClose }) {
       }`}
     >
       {paper && (
-        <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-[#1a0f36]/90 p-4 pr-11 shadow-2xl backdrop-blur-md">
+        <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-[#1a0f36]/95 p-4 pr-11 shadow-2xl backdrop-blur-md">
           <div className="h-[84px] w-[84px] shrink-0">
             <Crystal key={paper.id} paper={shown.paper} detail={256} className="h-full w-full" />
           </div>

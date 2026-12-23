@@ -37,7 +37,11 @@ function newCanvas(size) {
   return canvas
 }
 
-export function createStorm({ canvas, front, dawn, root, crystals, papers, still, onCatch }) {
+/**
+ * `onCatch` gets the flake under the pointer. On the last snowflake `onTouch` gets the paper of
+ * every flake that the pointer passes, and `onOne` is called when that snowflake forms.
+ */
+export function createStorm({ canvas, front, dawn, root, crystals, papers, still, onCatch, onTouch, onOne }) {
   const ctx = canvas.getContext('2d')
   const veil = front.getContext('2d')
   const random = seededRandom('storm')
@@ -281,6 +285,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
       element?.setAttribute('data-active', '')
       active = element
       arrived = 0
+      if (element?.dataset.formation === 'one') onOne()
     }
     const goals = new Map(element ? layoutOf(element) : [])
     const claims = new Map()
@@ -581,6 +586,35 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
     request()
   }
 
+  // The flakes the pointer was on at its last move, so that each is touched once in passing.
+  let under = new Set()
+
+  function touchAlong(x, y, gap) {
+    if (active?.dataset.formation !== 'one') {
+      under.clear()
+      return
+    }
+    // A quick hand jumps from one event to the next, so everything on the line between them counts.
+    const from = gap < 120 ? pointer : { x, y }
+    const dx = x - from.x
+    const dy = y - from.y
+    // A finger that moves up or down is scrolling. One that moves sideways plays.
+    if (!pointer.mouse && Math.abs(dx) <= Math.abs(dy)) return
+    const length = dx * dx + dy * dy
+    const touched = []
+    const now = new Set()
+    for (const flake of flakes) {
+      if (!flake.goal || flake.wait > 0) continue
+      const reach = Math.max(flake.r * 0.85, 8)
+      const along = length ? Math.max(0, Math.min(1, ((flake.x - from.x) * dx + (flake.y - from.y) * dy) / length)) : 1
+      if (Math.hypot(from.x + dx * along - flake.x, from.y + dy * along - flake.y) > reach) continue
+      if (!under.has(flake)) touched.push({ flake, along })
+      if (Math.hypot(x - flake.x, y - flake.y) <= reach) now.add(flake)
+    }
+    under = now
+    touched.sort((a, b) => a.along - b.along).forEach(({ flake }) => onTouch(flake.index))
+  }
+
   const isControl = (target) => target instanceof Element && target.closest('a, button, input, label, summary, [data-control]')
 
   function onMove(event) {
@@ -589,6 +623,7 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
     const now = event.timeStamp
     const gap = Math.max(8, now - pointer.at)
     pointer.mouse = event.pointerType === 'mouse'
+    touchAlong(x, y, gap)
     if (pointer.mouse && gap < 120 && !still) {
       // A quick hand stirs the snow it passes through.
       const vx = ((x - pointer.x) / gap) * 1000
@@ -615,7 +650,9 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, still
 
   function onClick(event) {
     if (isControl(event.target) || String(window.getSelection())) return
-    setCaught(flakeAt(event.clientX - origin.x, event.clientY - origin.y), true)
+    const flake = flakeAt(event.clientX - origin.x, event.clientY - origin.y)
+    setCaught(flake, true)
+    if (flake && active?.dataset.formation === 'one') onTouch(flake.index, true)
   }
 
   function onLeave() {

@@ -67,7 +67,7 @@ export async function generateMetadata() {
 
   const title = letter.name
   const description = normalizeDescription(
-    `${letter.title}. Our ${pluralize(review.totals.publications, 'publication')} from ${letter.fromYear} to ${letter.toYear}, each one drawn as a snowflake.`
+    `${letter.title}: ${letter.subtitle.toLowerCase()}. Our ${pluralize(review.totals.publications, 'publication')} from ${letter.fromYear} to ${letter.toYear}, each one drawn as a snowflake.`
   )
   const canonical = '/year-in-review'
   const image = {
@@ -104,30 +104,32 @@ export default async function HolidayLetterPage() {
     <article data-letter>
       <Storm storm={storm} photos={storm.people.map((person) => photoOf.get(person.slug) || null)} className={styles.letter}>
         {/* The cover */}
-        <header data-formation="storm" className={`${styles.cover} relative flex min-h-[calc(100svh-7.35rem)] items-end overflow-hidden pb-12 pt-[31svh] lg:items-center lg:pb-14 lg:pt-6 print:min-h-[9.2in] print:items-end print:break-after-page print:pt-[5in]`}>
-          <div className="absolute left-1/2 top-[-17svh] aspect-square w-[min(66svh,140vw)] -translate-x-1/2 max-lg:[mask-image:linear-gradient(#000_58%,transparent_84%)] print:top-[-0.7in] print:w-[7.4in] print:[mask-image:none] lg:left-auto lg:right-[-7vw] lg:top-1/2 lg:w-[min(112svh,66vw)] lg:-translate-y-1/2 lg:translate-x-0">
-            <Crystal detail={1024} spin={1.6} className="h-full w-full" />
+        <header data-formation="storm" className={`${styles.cover} relative flex min-h-[calc(100svh-4.85rem)] items-start overflow-hidden pb-24 pt-[var(--sky)] lg:items-center lg:pb-10 lg:pt-4 print:min-h-[9.2in] print:items-end print:break-after-page print:pt-[5in]`}>
+          <div className={styles.glass}>
+            <div>
+              <Crystal detail={1024} spin={1.6} className="h-full w-full" />
+            </div>
           </div>
           <div className={`${FRAME} relative`}>
             <div data-hush className="max-w-[36rem]">
-              <h1 className={`${display.className} text-[clamp(4.7rem,12.4vw,11.5rem)] leading-[0.84] tracking-[-0.025em] text-white`}>
+              <h1 className={`${display.className} whitespace-nowrap text-[16.2vw] leading-none tracking-[-0.025em] text-white lg:max-w-[4em] lg:whitespace-normal lg:text-[min(12.4vw,calc(26svh-4rem),11.5rem)] lg:leading-[0.84]`}>
                 {letter.title}
               </h1>
-              <p className="mt-6 max-w-[27rem] text-balance text-lg font-medium leading-snug text-white lg:mt-9">{letter.subtitle}</p>
+              <p className={`${display.className} mt-1 max-w-[9.5em] text-balance text-[11.2vw] italic leading-[1.02] text-[#ffd591] sm:text-[9vw] lg:mt-[3svh] lg:text-[min(4.9vw,calc(9svh-1rem),4.9rem)]`}>{letter.subtitle}</p>
+              <p className="mt-5 max-w-[27rem] text-balance text-base font-medium leading-snug text-white sm:text-lg lg:mt-[3svh]">{letter.presenter}</p>
               <MusicBox />
             </div>
           </div>
-          <p className={`${styles.nudge} absolute bottom-4 left-1/2 hidden -translate-x-1/2 text-[13px] font-medium text-[#b7a9d3] lg:block print:hidden`}>Scroll down</p>
         </header>
 
         {/* How much */}
-        <section className={`${HELD} h-[185svh]`}>
+        <section data-linger className={`${HELD} h-[185svh]`}>
           <div data-formation="number" className={`${HOLD} ${FRAME} items-center`}>
             <div data-number={totals.publications} className="h-[22svh] w-full max-w-[66rem] sm:h-[44svh] print:hidden" aria-hidden="true" />
             <p className={`${styles.landed} mt-[5svh] max-w-[40rem] text-balance text-center text-[clamp(1.15rem,2vw,1.6rem)] leading-snug text-white print:text-[#1a1a1a]`}>{opening[0]}</p>
           </div>
         </section>
-        <section className={`${HELD} h-[185svh]`}>
+        <section data-linger className={`${HELD} h-[185svh]`}>
           <div data-formation="number" className={`${HOLD} ${FRAME}`}>
             <ol className="m-0 flex list-none flex-col gap-y-[2svh] p-0 sm:flex-row sm:gap-x-[4vw]">
               {review.years.map(({ year, count }) => (
@@ -146,7 +148,7 @@ export default async function HolidayLetterPage() {
 
         {/* Where */}
         {journals.length > 0 && (
-          <section className={`${HELD} lg:h-[185svh]`}>
+          <section data-linger className={`${HELD} lg:h-[185svh]`}>
             <div data-formation="journals" className={`${HOLD} ${FRAME} py-[4svh]`}>
               <div data-hush className="max-w-[60rem]">
                 <h2 className={HEADING}>Where we published</h2>
@@ -226,8 +228,13 @@ export default async function HolidayLetterPage() {
 
         {/* All together */}
         <section className="relative h-[220svh] print:hidden" aria-hidden="true">
-          <div className={HOLD}>
-            <div data-formation="one" className="mx-auto h-[94svh] w-[94vw]" />
+          {/* Room above for the small player, and below for the arrow. */}
+          <div className={`${HOLD} touch-pan-y pb-16 pt-20`}>
+            <div data-hush className={`${FRAME} pb-[2svh] text-center text-white`}>
+              <p className={`${display.className} text-[clamp(1.9rem,3.6vw,3.2rem)] leading-tight`}>Touch the snowflakes</p>
+              <p className="mt-1 text-pretty text-[17px] leading-snug sm:text-lg">Each one plays the notes of the people on that publication.</p>
+            </div>
+            <div data-formation="one" className="mx-auto w-[94vw] flex-1" />
           </div>
         </section>
         <section className="pb-[26svh] pt-[4svh] print:py-6">

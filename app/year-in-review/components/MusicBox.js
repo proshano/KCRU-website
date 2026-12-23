@@ -1,25 +1,31 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { glide } from './glide'
 import { playScore } from './player'
 import { buildScore } from './score'
+import ScrollCue from './ScrollCue'
 import { useStorm } from './stormContext'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-/** The button on the cover that plays the papers, and a small player for the rest of the page. */
+/** The button on the cover that plays the papers and carries the reader into the letter, a small
+ *  player for the rest of the page, and the arrow that says to go on. */
 export default function MusicBox() {
   const { papers, people, flash } = useStorm()
   const [month, setMonth] = useState(null)
   const [played, setPlayed] = useState(0)
   const [away, setAway] = useState(false)
+  const [rested, setRested] = useState(false)
   const stop = useRef(null)
+  const stopGlide = useRef(null)
   const button = useRef(null)
   const playing = month !== null
 
   const end = useCallback(() => {
     stop.current?.()
     stop.current = null
+    stopGlide.current?.()
     setMonth(null)
     setPlayed(0)
   }, [])
@@ -31,6 +37,14 @@ export default function MusicBox() {
     observer.observe(button.current)
     return () => observer.disconnect()
   }, [])
+
+  // The page has stopped by itself, so say that there is more, until the reader takes over.
+  useEffect(() => {
+    if (!rested) return undefined
+    const onScroll = () => setRested(false)
+    window.addEventListener('scroll', onScroll, { passive: true, once: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [rested])
 
   function play() {
     setMonth({ year: papers[0].year, month: 1 })
@@ -48,11 +62,13 @@ export default function MusicBox() {
       }),
       onEnd: end,
     })
+    // A scroll event of the last step is still on its way when the glide comes to rest.
+    stopGlide.current = glide(() => setTimeout(() => setRested(true), 150))
   }
 
   return (
     <div className="print:hidden">
-      <div ref={button} className="mt-8">
+      <div ref={button} className="mt-6 lg:mt-[3svh]">
         <button type="button" onClick={playing ? end : play} className="inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-full bg-white px-6 text-[17px] font-semibold text-[#1b1038] transition hover:bg-[#ffe3b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
             {playing ? <path d="M3 3h10v10H3z" /> : <path d="M4 2.5v11L13.5 8z" />}
@@ -60,10 +76,9 @@ export default function MusicBox() {
           {playing ? 'Stop the music' : 'Play it as a music box'}
         </button>
       </div>
-      <p className="mt-5 text-pretty text-[17px] leading-relaxed text-[#ece6f7] sm:text-lg sm:leading-relaxed">
+      <p className="mt-4 text-pretty text-[17px] leading-relaxed text-[#ece6f7] sm:text-lg sm:leading-relaxed">
         <span className="sm:block">Each of us has our own musical note.</span>{' '}
-        <span className="sm:block">When we publish together, our notes play together.</span>{' '}
-        <span className="sm:block">The tune runs from January {papers[0].year} to December {papers.at(-1).year}.</span>
+        <span className="sm:block">When we publish together, our notes play together.</span>
       </p>
       {playing && away && (
         <div data-control className="fixed left-1/2 top-4 z-50 flex w-[min(23rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-4 rounded-full border border-white/20 bg-[#1a0f36]/90 py-2 pl-5 pr-2 text-sm text-white shadow-2xl backdrop-blur-md">
@@ -76,6 +91,7 @@ export default function MusicBox() {
           </button>
         </div>
       )}
+      <ScrollCue rested={rested} />
     </div>
   )
 }

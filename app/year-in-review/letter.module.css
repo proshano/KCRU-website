@@ -19,6 +19,53 @@
     linear-gradient(#0d0720, #160c33 55%, #1c1040);
 }
 
+/* The great crystal of the cover. On a phone it hangs above the title and fades into the
+   night behind it, in the room that is left once the title and the button are on the first
+   screen. On a wide screen it stands beside them. */
+.cover {
+  --sky: max(5.5rem, calc(100svh - 33rem));
+}
+
+.glass {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--sky) + 3rem);
+  overflow: hidden;
+  mask-image: linear-gradient(#000 45%, transparent 92%);
+}
+
+.glass > div {
+  position: absolute;
+  bottom: -5rem;
+  left: 50%;
+  width: min(66svh, 140vw);
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+
+@media (min-width: 640px) {
+  .cover {
+    --sky: max(6rem, calc(100svh - 44rem));
+  }
+}
+
+@media (min-width: 1024px) {
+  .glass {
+    height: 100%;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .glass > div {
+    top: 50%;
+    right: -7vw;
+    bottom: auto;
+    left: auto;
+    width: min(112svh, 66vw);
+    translate: 0 -50%;
+  }
+}
+
 /* The closest snow, which falls in front of the cover. */
 .front {
   position: absolute;
@@ -58,6 +105,17 @@
 [data-settled] .landed {
   opacity: 1;
   translate: 0 0;
+}
+
+/* Night comes up behind the arrow that leads on, so it can be read over anything. */
+.cue {
+  background: linear-gradient(transparent, rgba(13, 7, 32, 0.96) 42%);
+}
+
+@media (min-width: 1024px) {
+  .cue {
+    background: radial-gradient(12rem 5rem at 50% 100%, rgba(13, 7, 32, 0.92) 30%, transparent);
+  }
 }
 
 .nudge {
@@ -110,6 +168,20 @@
 
   .grow {
     clip-path: none;
+  }
+
+  .glass {
+    height: 100%;
+    mask-image: none;
+  }
+
+  .glass > div {
+    top: -0.6in;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: 5.9in;
+    translate: -50% 0;
   }
 
   .cover,
