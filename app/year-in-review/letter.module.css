@@ -70,7 +70,7 @@
   }
 }
 
-/* The great snowflake turns to ice when its 274 flakes have arrived. */
+/* The great snowflake turns to ice when its flakes have arrived. */
 .freeze {
   opacity: 0;
   scale: 0.985;

@@ -115,11 +115,6 @@ export default async function YearInReviewPage({ params }) {
         ) : (
           <p className="text-[17px] leading-relaxed text-[#444] mt-6 max-w-3xl">{summary}</p>
         )}
-        {!inProgress && totals.papers > 0 && (
-          <p className="text-sm text-[#888] mt-3 max-w-3xl">
-            These counts follow the investigators on this site today back to {year}, wherever they worked at the time.
-          </p>
-        )}
         {storyParagraphs.map((paragraph, index) => (
           <p key={index} className="text-[17px] leading-relaxed text-[#444] mt-4 max-w-3xl">
             {paragraph}
@@ -174,12 +169,6 @@ export default async function YearInReviewPage({ params }) {
                             listed a clinical investigator together with a PhD scientist.
                           </li>
                         )}
-                        <li>
-                          <strong className="font-semibold text-[#1a1a1a]">
-                            {review.investigatorsWithPartner} of {pluralize(investigators.length, 'investigator')}
-                          </strong>{' '}
-                          shared a paper with at least one of the others.
-                        </li>
                       </ul>
                     )}
                     <div>
@@ -241,13 +230,9 @@ export default async function YearInReviewPage({ params }) {
             </h2>
             <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[#555] list-disc pl-5">
               <li>
-                The counts cover the {pluralize(review.rosterSize, 'clinical investigator and PhD scientist', 'clinical investigators and PhD scientists')}{' '}
-                with a profile on this site today, and the papers each of them published in {year}, wherever they
-                worked at the time.
-              </li>
-              <li>
-                An investigator is linked to a paper as an author or as a named investigator of the study. Papers come
-                from the <Link href="/publications" prefetch={false} className="text-purple underline underline-offset-2">publication list</Link>.
+                An investigator is linked to a paper as an author or as a named investigator of the study, wherever they
+                worked at the time. Papers come from the{' '}
+                <Link href="/publications" prefetch={false} className="text-purple underline underline-offset-2">publication list</Link>.
               </li>
               <li>
                 Conference abstracts are counted on their own. They are not part of the lines between investigators or

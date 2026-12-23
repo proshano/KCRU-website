@@ -14,7 +14,7 @@ import {
   listYearInReviewYears,
   parseYearInReviewParam,
 } from '../lib/yearInReview.js'
-import { LETTER_JOURNALS, LETTER_SUBJECTS, buildLetterOpening, buildStorm, pickExamples, resolveLetter, yearInReviewLetter } from '../lib/yearInReviewLetter.js'
+import { LETTER_JOURNALS, LETTER_SUBJECTS, buildLetterOpening, buildStorm, resolveLetter, yearInReviewLetter } from '../lib/yearInReviewLetter.js'
 
 // Every record without a PMID that the publication list held on 2026-12-17, with the class
 // each was checked to be: [year, DOI, title (cut short unless its ending matters), class].
@@ -263,9 +263,7 @@ test('pairs, shared papers and crossings are counted from provenance on papers o
   ])
   // Eve published nothing in 2025 and the staff member is never counted.
   assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['b', 'a', 'd', 'c'])
-  assert.equal(result.rosterSize, 5)
   assert.equal(result.possiblePairs, 6)
-  assert.equal(result.investigatorsWithPartner, 4)
   assert.deepEqual(result.topics, [
     { name: 'Hemodialysis', count: 3, previousCount: 2, investigators: 4 },
     { name: 'Drug Safety', count: 1, previousCount: 0, investigators: 1 },
@@ -299,9 +297,9 @@ test('the opening sentences state the counts and no trend', () => {
   ])
   assert.equal(
     buildYearInReviewSummary(some),
-    'In 2025, 3 of the 5 investigators on this site published 2 papers in 2 journals. ' +
+    'In 2025, we published 2 papers in 2 journals. ' +
     'The most common topics were Hemodialysis (2 papers) and Drug Safety (1). ' +
-    'One paper carried the names of two or more of these investigators.'
+    'One paper carried the names of two or more of us.'
   )
   const all = review(2026, [
     paper(1, 2026, ['a', 'b', 'c', 'd', 'e'], { topics: ['Hemodialysis', 'Drug Safety'] }),
@@ -310,9 +308,9 @@ test('the opening sentences state the counts and no trend', () => {
   ])
   assert.equal(
     buildYearInReviewSummary(all, { inProgress: true }),
-    'So far in 2026, the 5 investigators on this site published 2 papers in 1 journal and presented 1 conference abstract. ' +
+    'So far in 2026, we have published 2 papers in 1 journal and presented 1 conference abstract. ' +
     'The most common topics were Drug Safety and Hemodialysis, at 1 paper each. ' +
-    '2 papers carried the names of two or more of these investigators.'
+    '2 papers carried the names of two or more of us.'
   )
   assert.equal(buildYearInReviewSummary(review(2026, [])), '')
 })
@@ -359,18 +357,7 @@ test('several years are counted together by the rules of one year', () => {
   ])
   assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['b', 'a', 'd', 'e', 'c'])
   assert.equal(result.possiblePairs, 10)
-  assert.equal(result.investigatorsWithPartner, 4)
-  // Eve wrote alone, so the fewest co-authors any investigator has is none.
-  assert.equal(result.fewestPartners, 0)
-  // Only Ada and Ben shared a paper in each of the three years.
-  assert.equal(result.steadyPairs, 1)
-  // Nobody reaches Eve by going from co-author to co-author.
-  assert.equal(result.farthest, null)
-  const withoutEve = span(2024, 2026, SPAN_PAPERS.filter((entry) => entry.pmid !== '5')).result
-  assert.equal(withoutEve.fewestPartners, 1)
-  // Ben and Cy each reach Di through Ada.
-  assert.equal(withoutEve.farthest, 2)
-  assert.equal(withoutEve.papers.length, 4)
+  assert.equal(result.papers.length, 5)
 })
 
 test('the chart is given nodes in roster order, index pairs, and the groups in use', () => {
@@ -386,18 +373,13 @@ test('the chart is given nodes in roster order, index pairs, and the groups in u
   assert.deepEqual(view.groups.map((group) => group.label), ['University Hospital', 'Victoria Hospital', 'PhD scientists'])
 })
 
-test('the letter opens with the counts, in the voice of the investigators', () => {
+test('the letter opens with the counts of papers, as "we"', () => {
   assert.deepEqual(buildLetterOpening(span(2024, 2026, SPAN_PAPERS).result), [
-    'From 2024 to 2026, the 5 of us published 5 papers in 2 journals.',
-    'Two or more of us were on 4 of our 5 papers. ' +
-    'Of the 10 possible pairs, 4 shared at least one paper, and 1 shared one every year.',
+    'From 2024 to 2026, we published 5 papers in 2 journals.',
+    'Two or more of us were on 4 of our 5 papers. Of the 10 possible pairs, 4 shared at least one paper.',
   ])
-  assert.deepEqual(buildLetterOpening(span(2026, 2026, SPAN_PAPERS.filter((entry) => entry.pmid !== '5')).result), [
-    'In 2026, 3 of the 5 of us published 2 papers in 1 journal.',
-    'Two or more of us were on 2 of our 2 papers. ' +
-    'Of the 3 possible pairs, 2 shared at least one paper. ' +
-    'Each of us shared a paper with at least one of the others. ' +
-    'Any two of us who have not written together have both written with someone else here.',
+  assert.deepEqual(buildLetterOpening(span(2026, 2026, SPAN_PAPERS.filter((entry) => entry.pmid === '5')).result), [
+    'In 2026, we published 1 paper in 1 journal.',
   ])
   assert.deepEqual(buildLetterOpening(span(2024, 2026, []).result), [])
 })
@@ -407,12 +389,10 @@ test('the opening says how often a paper came out when that is every few days', 
     fromYear: 2024,
     toYear: 2026,
     totals: { papers: 274, journals: 113, sharedPapers: 0 },
-    investigators: Array(15).fill({}),
-    rosterSize: 15,
     pairs: [],
   }
   assert.deepEqual(buildLetterOpening(review), [
-    'From 2024 to 2026, the 15 of us published 274 papers in 113 journals. That is about one every four days.',
+    'From 2024 to 2026, we published 274 papers in 113 journals. That is about one every four days.',
   ])
   // About one a day, or less than one in ten days, is not worth the sentence.
   for (const papers of [1000, 60]) {
@@ -478,7 +458,6 @@ test('the letter follows the rules for its copy', () => {
   const letter = yearInReviewLetter
   assert.ok(letter.fromYear <= letter.toYear)
   assert.equal(new Set(letter.sections.map((section) => section.id)).size, letter.sections.length)
-  for (const example of letter.examples) assert.match(example, /^doi:10\.\d{4,}\//)
   assert.ok(existsSync(new URL(`../public${letter.shareImage}`, import.meta.url)), 'the share image is missing')
 
   const people = letter.sections.flatMap((section) => section.people || [])
@@ -490,14 +469,15 @@ test('the letter follows the rules for its copy', () => {
       ...(section.lists || []).flatMap(({ heading, findings }) => [...(heading ? [heading] : []), ...findings.flatMap(({ topic, text }) => [topic, text])]),
       ...(section.note ? [section.note] : []),
     ]),
-    ...LETTER_SUBJECTS.flatMap((subject) => [subject.label, subject.shape]),
+    ...LETTER_SUBJECTS.map((subject) => subject.label),
     ...people.map((person) => person.text),
   ]
   for (const text of copy) {
     assert.ok(String(text).trim(), 'empty copy')
     assert.doesNotMatch(text, /[\u2013\u2014]/, `dash in: ${text}`)
-    // The letter is from us, so it says "we" and "us".
+    // The letter is from us, so it says "we" and "us", and never how many of us there are.
     assert.doesNotMatch(text, /\byou(?:rs?|rselves)?\b/i, `"you" in: ${text}`)
+    assert.doesNotMatch(text, /\b(?:the|all) [\w-]+ of us\b/i, `a count of us in: ${text}`)
     assert.doesNotMatch(
       text,
       /\b\w+n[’']t\b|\b\w+[’'](?:re|ve|ll|m)\b|\b(?:it|that|there|here|what|who|let)[’']s\b/i,
@@ -552,10 +532,4 @@ test('the storm holds every paper of the span, oldest first, with its people by 
     { name: 'JAMA', lead: true, count: 1 },
     { name: 'Kidney International', lead: false, count: 4 },
   ])
-
-  // The examples say how many of us wrote a paper and which branches stand for us.
-  const [three, one, ...rest] = pickExamples(storm, ['doi:10.1000/p2', 'doi:10.1000/not-listed', 'doi:10.1000/p5'])
-  assert.deepEqual(rest, [])
-  assert.deepEqual([three.us, three.branches.length, three.journal, three.tip], ['Three of us', 3, 'JAMA', 'A tablet at the tips: drug safety and dosing'])
-  assert.deepEqual([one.us, one.branches.length, one.index], ['One of us', 1, 4])
 })

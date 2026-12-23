@@ -684,7 +684,11 @@ export function createStorm({ canvas, front, dawn, root, crystals, papers, photo
     dirty = true
   }
 
-  const onScroll = () => request()
+  function onScroll() {
+    // The page moves on under a pointer at rest, so a card that only hovering opened closes.
+    if (!pinned) setCaught(null, false)
+    request()
+  }
   const observer = new ResizeObserver(() => {
     layouts.clear()
     resize()

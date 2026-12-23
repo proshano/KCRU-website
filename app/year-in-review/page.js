@@ -1,14 +1,13 @@
 import { cache } from 'react'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
 import { getCachedPublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/lib/seo'
 import { buildYearsInReview, listYearInReviewYears, pluralize } from '@/lib/yearInReview'
-import { buildLetterOpening, buildStorm, pickExamples, resolveLetter, seatPeople, yearInReviewLetter } from '@/lib/yearInReviewLetter'
+import { buildLetterOpening, buildStorm, resolveLetter, seatPeople, yearInReviewLetter } from '@/lib/yearInReviewLetter'
 import Crystal from './components/Crystal'
-import { Cited, Examples, Findings, FlakeSlot, PeopleNews, References, StoryTeam } from './components/LetterParts'
+import { Cited, Findings, FlakeSlot, PeopleNews, References, StoryTeam } from './components/LetterParts'
 import MusicBox from './components/MusicBox'
 import { PairTable, YearLinks } from './components/ReviewParts'
 import Storm from './components/Storm'
@@ -96,7 +95,6 @@ export default async function HolidayLetterPage() {
 
   const span = `${letter.fromYear} to ${letter.toYear}`
   const indexOf = new Map(storm.papers.map((paper, index) => [paper.id, index]))
-  const examples = pickExamples(storm, letter.examples)
   const journals = storm.journals.map((journal, index) => ({ ...journal, index })).filter(({ count }) => count > 0)
   const nameOf = new Map(investigators.map((investigator) => [investigator.id, investigator.name]))
   const unitName = settings?.unitName || 'London Kidney Clinical Research'
@@ -155,22 +153,6 @@ export default async function HolidayLetterPage() {
           </div>
         </section>
 
-        {/* How to read a snowflake. Those of the papers do not print. */}
-        {examples.length > 0 && (
-          <section className="flex min-h-[100svh] items-center py-[8svh] print:hidden">
-            <div className={FRAME}>
-              <div data-hush className="max-w-[62rem]">
-                <h2 className={HEADING}>How to read a snowflake</h2>
-                <p className={`${PROSE} mt-4 max-w-[42rem]`}>
-                  The gold branches stand for us, one pair for each of us on the paper. All six arms are the same, and
-                  the shape at the tips shows the subject.
-                </p>
-              </div>
-              <Examples examples={examples} />
-            </div>
-          </section>
-        )}
-
         {/* Where */}
         {journals.length > 0 && (
           <section className={`${HELD} lg:h-[185svh]`}>
@@ -226,7 +208,6 @@ export default async function HolidayLetterPage() {
           <div data-formation="subjects" className={`${HOLD} ${FRAME} py-[5svh]`}>
             <div data-hush className="max-w-[60rem]">
               <h2 className={HEADING}>What the papers were about</h2>
-              <p className={`${PROSE} mt-5`}>The same {totals.papers} papers by subject. Many fit more than one, and each is shown once.</p>
             </div>
             <ul className="m-0 mt-[2.5svh] flex list-none flex-wrap justify-center gap-y-[2.5svh] p-0">
               {storm.subjects.filter(({ count }) => count > 0).map(({ label, tip, count }) => (
@@ -290,38 +271,12 @@ export default async function HolidayLetterPage() {
             <References references={copy.references} />
           </section>
         )}
-        <section aria-labelledby="letter-method" className="mt-10 border-t border-purple/15 pt-8">
-          <h2 id="letter-method" className={SMALL_HEADING}>How this letter was put together</h2>
-          <ul className="mt-3 max-w-3xl list-disc space-y-2 pl-5 text-[13px] leading-relaxed text-[#555]">
-            <li>
-              It covers the {pluralize(review.rosterSize, 'clinical investigator and PhD scientist', 'clinical investigators and PhD scientists')}{' '}
-              with a profile on this site today, and the papers each of us published from {span}, wherever we worked at
-              the time. Papers come from the{' '}
-              <Link href="/publications" prefetch={false} target="_blank" className="text-purple underline underline-offset-2">publication list</Link>.
-              Reviews, commentaries, and letters count as papers, and so do trials that list one of us as an investigator.
-              The {pluralize(totals.abstracts, 'conference abstract')} from those years {totals.abstracts === 1 ? 'is' : 'are'} not counted.
-              {totals.repeated > 0 && ` ${totals.repeated === 1 ? 'One record that repeats' : `${totals.repeated} records that repeat`} a paper, as a translation or a journal cover notice, ${totals.repeated === 1 ? 'is' : 'are'} left out.`}
-            </li>
-            <li>
-              The counts, the snowflakes, and the music are made from the publication list whenever it is refreshed. The
-              rest was written in {letter.written} and does not change.
-            </li>
-            <li>
-              A paper is shown under the first subject that fits its topics, in the order{' '}
-              {storm.subjects.map(({ label }) => label.toLowerCase()).join('; ')}.
-            </li>
-            <li>
-              Findings are taken from each paper&apos;s abstract. A study was led by its first or last author. An
-              investigator in a trial is listed by the journal among the trial&apos;s investigators and is not an author.
-            </li>
-          </ul>
-          {years.length > 0 && (
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <span className="text-[13px] text-[#555]">Each year in numbers:</span>
-              <YearLinks years={years} label="Year pages" newTab />
-            </div>
-          )}
-        </section>
+        {years.length > 0 && (
+          <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-purple/15 pt-8">
+            <span className="text-[13px] text-[#555]">Each year in numbers:</span>
+            <YearLinks years={years} label="Year pages" newTab />
+          </div>
+        )}
       </footer>
     </article>
   )

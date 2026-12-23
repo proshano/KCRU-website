@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { countOfUs } from '@/lib/yearInReviewLetter'
 import { display } from '../display'
-import Crystal from './Crystal'
 import PersonCrystal from './PersonCrystal'
 import { InvestigatorLinks } from './ReviewParts'
 
@@ -130,45 +129,6 @@ export function Findings({ heading, findings, indexOf, photoOf, wide = false }) 
         ))}
       </dl>
     </div>
-  )
-}
-
-/** Snowflakes side by side, from one of us to many. On the top arm the branches that stand
- *  for us are gold. */
-export function Examples({ examples }) {
-  return (
-    <ul className="mt-8 grid list-none gap-x-10 gap-y-10 p-0 md:grid-cols-3 lg:gap-x-16">
-      {examples.map(({ index, us, branches, title, journal, year, href, tip }) => (
-        <li key={index} className="grid grid-cols-[42%_1fr] items-center gap-x-5 md:block">
-          <div className="relative mx-auto w-full max-w-[min(24rem,46svh)]">
-            <Crystal paper={index} detail={1024} className="w-full" />
-            <svg viewBox="-1.008 -1.008 2.016 2.016" className="absolute inset-0 h-full w-full" aria-hidden="true">
-              {branches.map(({ at, length }) => (
-                <path
-                  key={at}
-                  d={`M${(-0.866 * length).toFixed(3)} ${(-at - length / 2).toFixed(3)}L0 ${(-at).toFixed(3)}L${(0.866 * length).toFixed(3)} ${(-at - length / 2).toFixed(3)}`}
-                  fill="none"
-                  stroke="#ffc861"
-                  strokeWidth="0.017"
-                  strokeLinecap="round"
-                />
-              ))}
-            </svg>
-          </div>
-          <div data-hush className="md:mt-4 md:text-center">
-            <h3 className={`${display.className} text-[1.9rem] leading-tight text-white md:text-[2.4rem]`}>{us}</h3>
-            <p className="mt-2 text-pretty text-[15px] leading-snug text-[#d9cfec]">
-              <a href={href || undefined} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-2">{title}</a>
-            </p>
-            <p className="mt-1.5 text-[13px] text-[#b7a9d3]">
-              <span className="font-semibold text-[#ffd591]">{[journal, year].filter(Boolean).join(', ')}</span>
-              <br />
-              {tip}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
   )
 }
 
