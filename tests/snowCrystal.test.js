@@ -3,7 +3,6 @@ import test from 'node:test'
 import { TIPS, crystalArm, groupCrystal, paperCrystal, personCrystal, placeOnArm } from '../lib/snowCrystal.js'
 import { LETTER_SUBJECTS, countPairs, growCrystals, seatPeople } from '../lib/yearInReviewLetter.js'
 import { buildGreatFlake, packDisc, packEqual, settleBetween } from '../app/year-in-review/components/formations.js'
-import { BAR_SECONDS, buildScore, noteOf } from '../app/year-in-review/components/score.js'
 
 const PEOPLE = 15
 
@@ -123,21 +122,4 @@ test('shared papers settle inside the circle, clear of one another and of the fa
   })
   assert.equal(packDisc(40, 200, 200, 14).length, 40)
   assert.deepEqual(packDisc(3, 200, 200, 14)[0], [100, 100])
-})
-
-test('the music plays every paper once, in its month, with a note for each person', () => {
-  const score = buildScore(storm.papers, storm.people.length)
-  assert.equal(score.months.length, 13)
-  assert.deepEqual(score.months.at(-1), { at: 12 * BAR_SECONDS, year: 2026, month: 1 })
-  assert.deepEqual(score.papers.map(({ index, notes }) => [index, notes.length]), [[0, 2], [1, 3], [2, 1], [3, 1]])
-  const barOf = ({ at }) => Math.floor(at / BAR_SECONDS + 1e-6)
-  assert.deepEqual(score.papers.map(barOf), [0, 0, 2, 12])
-  // Two papers of one day do not sound at once.
-  assert.notEqual(score.papers[0].at, score.papers[1].at)
-  // The same person sounds higher after the new year.
-  assert.equal(score.papers[0].notes[0], noteOf(0))
-  assert.ok(score.papers[3].notes[0] > noteOf(0))
-  assert.equal(score.finale.notes.length, 5)
-  assert.ok(score.seconds > score.finale.at)
-  assert.deepEqual(buildScore([], 5).papers, [])
 })

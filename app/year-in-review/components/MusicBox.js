@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buildScore, playScore } from './score'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { playScore } from './player'
+import { buildScore } from './score'
 import { useStorm } from './stormContext'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -14,7 +15,6 @@ export default function MusicBox() {
   const [away, setAway] = useState(false)
   const stop = useRef(null)
   const button = useRef(null)
-  const score = useMemo(() => buildScore(papers, people.length), [papers, people])
   const playing = month !== null
 
   const end = useCallback(() => {
@@ -33,14 +33,19 @@ export default function MusicBox() {
   }, [])
 
   function play() {
-    setMonth(score.months[0])
-    stop.current = playScore(score, {
+    setMonth({ year: papers[0].year, month: 1 })
+    // The music is worked out only once somebody asks for it.
+    stop.current = playScore(() => buildScore(papers, people.length), {
       onMonth: setMonth,
-      onPaper: (index, count) => {
-        flash(index)
+      onPaper: ({ paper }, count) => {
+        flash(paper)
         setPlayed(count)
-        if (count === papers.length) setTimeout(() => papers.forEach((_, each) => flash(each, 0.55)), 900)
       },
+      // At the end each of us sounds once more, alone, and lights the papers that are ours alone. The last note lights all.
+      onPerson: ({ person }, count) => papers.forEach(({ team }, index) => {
+        if (count === people.length) flash(index, 0.55)
+        else if (team.length === 1 && team[0] === person) flash(index, 0.7)
+      }),
       onEnd: end,
     })
   }
@@ -55,7 +60,7 @@ export default function MusicBox() {
           {playing ? 'Stop the music' : 'Play it as a music box'}
         </button>
       </div>
-      <p className="mt-4 max-w-md text-[13px] leading-relaxed text-[#b7a9d3]">
+      <p className="mt-4 max-w-md text-balance text-[13px] leading-relaxed text-[#b7a9d3]">
         Each of us is a note. A publication we share is a chord, and each bar is a month.
       </p>
       {playing && away && (
