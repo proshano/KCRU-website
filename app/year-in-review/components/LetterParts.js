@@ -152,21 +152,21 @@ export function PeopleNews({ people }) {
   )
 }
 
-/** Pairs of us with the number of papers they shared. */
+/** Pairs of us with the number of publications they shared. */
 export function PairTable({ pairs, nameOf }) {
   return (
     <table className="w-full text-sm">
       <thead className="sr-only">
         <tr>
           <th scope="col">Investigators</th>
-          <th scope="col">Shared papers</th>
+          <th scope="col">Shared publications</th>
         </tr>
       </thead>
       <tbody>
         {pairs.map((pair) => (
           <tr key={`${pair.a}-${pair.b}`} className="border-t border-black/[0.06] first:border-t-0">
             <td className="py-1.5 pr-3 text-[#333]">{nameOf.get(pair.a)} and {nameOf.get(pair.b)}</td>
-            <td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums text-[#1a1a1a]">{pluralize(pair.count, 'paper')}</td>
+            <td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums text-[#1a1a1a]">{pluralize(pair.count, 'publication')}</td>
           </tr>
         ))}
       </tbody>

@@ -5,6 +5,7 @@ import {
   buildInvestigatorRoster,
   buildYearsInReview,
   countJournals,
+  displayTitle,
   findRepeatedRecords,
   isConferenceAbstract,
   isSameJournal,
@@ -148,6 +149,21 @@ test('a record PubMed indexes is always a paper', () => {
   assert.equal(isConferenceAbstract({}), false)
 })
 
+test('a conference abstract is shown without its number in the program', () => {
+  const titles = [
+    ['WCN26-7789 PIK3R4 Interacts with KIM-1 and Regulates Cell Fate', 'PIK3R4 Interacts with KIM-1 and Regulates Cell Fate'],
+    ['#443 LEVIL evaluates the impact of HDx on symptoms.', 'LEVIL evaluates the impact of HDx on symptoms'],
+    ['O28: The utility of genetic testing: A systematic review', 'The utility of genetic testing: A systematic review'],
+    ['280.2: It’s about time: A target trial emulation', 'It’s about time: A target trial emulation'],
+    ['Stroke in People on Dialysis (P14-9.008)', 'Stroke in People on Dialysis'],
+    ['Exome Sequencing in Patients with Loin Pain Hematuria Syndrome', 'Exome Sequencing in Patients with Loin Pain Hematuria Syndrome'],
+  ]
+  for (const [title, shown] of titles) assert.equal(displayTitle({ title }), shown)
+  // A paper loses only the period at the end of its title.
+  assert.equal(displayTitle({ pmid: '1', title: 'O28: An indexed paper (P14-9.008).' }), 'O28: An indexed paper (P14-9.008)')
+  assert.equal(displayTitle({}), '')
+})
+
 test('an abbreviated and a full journal name count as one journal', () => {
   const same = [
     ['J Am Soc Nephrol', 'Journal of the American Society of Nephrology'],
@@ -218,62 +234,57 @@ const SPAN_PAPERS = [
   paper(5, 2026, ['e']),
   // Outside the span, so it adds no paper and no pair.
   paper(6, 2023, ['c', 'd']),
-  // An abstract shared by two investigators adds to the abstract count and nothing else.
+  // A conference abstract counts like a paper, for the year, the journal, and the pair.
   { doi: '10.1681/asn.2025pdej0qvx', title: 'An abstract', journal: 'Journal of the American Society of Nephrology', year: 2025, team: ['d', 'c'] },
-  // A French edition of paper 2 is neither a paper nor an abstract, and adds no pair.
+  // A French edition of paper 2 is no publication of its own, and adds no pair.
   { doi: '10.1000/p2-f', title: 'Article 2', journal: 'JAMA', year: 2025, team: ['d', 'e'] },
 ]
 
-test('papers, journals and pairs are counted from provenance, on papers only', () => {
+test('papers and conference abstracts count alike, and a repeat counts for nothing', () => {
   const { result } = span(2024, 2026, SPAN_PAPERS)
-  assert.deepEqual(result.years, [{ year: 2024, papers: 1 }, { year: 2025, papers: 1 }, { year: 2026, papers: 3 }])
-  assert.deepEqual(result.totals, {
-    papers: 5,
-    abstracts: 1,
-    repeated: 1,
-    journals: 2,
-    sharedPapers: 4,
-  })
+  assert.deepEqual(result.years, [{ year: 2024, count: 1 }, { year: 2025, count: 2 }, { year: 2026, count: 3 }])
+  assert.deepEqual(result.totals, { publications: 6, shared: 5, journals: 3 })
   assert.deepEqual(result.pairs, [
     { a: 'a', b: 'b', count: 3 },
     { a: 'a', b: 'c', count: 1 },
     { a: 'a', b: 'd', count: 1 },
     { a: 'b', b: 'c', count: 1 },
+    { a: 'c', b: 'd', count: 1 },
   ])
   assert.deepEqual(result.investigators.map((investigator) => investigator.id), ['a', 'b', 'c', 'd', 'e'])
   assert.equal(result.possiblePairs, 10)
-  assert.equal(result.papers.length, 5)
+  assert.equal(result.publications.length, 6)
 
-  // Someone with no paper in the span is not counted, and research staff never are.
+  // Someone who published nothing in the span is not counted, and research staff never are.
   const { result: quiet } = span(2024, 2024, [paper(1, 2024, ['a', 'b', 's']), paper(2, 2025, ['c', 'd'])])
   assert.deepEqual(quiet.investigators.map((investigator) => investigator.id), ['a', 'b'])
-  assert.deepEqual([quiet.totals.papers, quiet.pairs.length, quiet.possiblePairs], [1, 1, 1])
+  assert.deepEqual([quiet.totals.publications, quiet.pairs.length, quiet.possiblePairs], [1, 1, 1])
 })
 
-test('the letter opens with the counts of papers, as "we"', () => {
+test('the letter opens with the counts of publications, as "we"', () => {
   assert.deepEqual(buildLetterOpening(span(2024, 2026, SPAN_PAPERS).result), [
-    'From 2024 to 2026, we published 5 papers in 2 journals.',
-    'Two or more of us were on 4 of our 5 papers. Of the 10 possible pairs, 4 shared at least one paper.',
+    'From 2024 to 2026, we had 6 publications in 3 journals.',
+    'Two or more of us were on 5 of our 6 publications. Of the 10 possible pairs, 5 shared at least one.',
   ])
   assert.deepEqual(buildLetterOpening(span(2026, 2026, SPAN_PAPERS.filter((entry) => entry.pmid === '5')).result), [
-    'In 2026, we published 1 paper in 1 journal.',
+    'In 2026, we had 1 publication in 1 journal.',
   ])
   assert.deepEqual(buildLetterOpening(span(2024, 2026, []).result), [])
 })
 
-test('the opening says how often a paper came out when that is every few days', () => {
+test('the opening says how often we published when that is every few days', () => {
   const review = {
     fromYear: 2024,
     toYear: 2026,
-    totals: { papers: 274, journals: 113, sharedPapers: 0 },
+    totals: { publications: 323, shared: 0, journals: 114 },
     pairs: [],
   }
   assert.deepEqual(buildLetterOpening(review), [
-    'From 2024 to 2026, we published 274 papers in 113 journals. That is about one every four days.',
+    'From 2024 to 2026, we had 323 publications in 114 journals. That is about one every three days.',
   ])
   // About one a day, or less than one in ten days, is not worth the sentence.
-  for (const papers of [1000, 60]) {
-    assert.doesNotMatch(buildLetterOpening({ ...review, totals: { ...review.totals, papers } })[0], /every/)
+  for (const publications of [1000, 60]) {
+    assert.doesNotMatch(buildLetterOpening({ ...review, totals: { ...review.totals, publications } })[0], /every/)
   }
 })
 
@@ -385,7 +396,7 @@ test('the letter follows the rules for its copy', () => {
   }
 })
 
-test('the storm holds every paper of the span, oldest first, with its people by surname', () => {
+test('the storm holds every publication of the span, oldest first, with its people by surname', () => {
   const dated = SPAN_PAPERS.map((entry, index) => ({
     ...entry,
     title: index === 0 ? 'Two words' : `${entry.title} has a longer title`,
@@ -395,7 +406,7 @@ test('the storm holds every paper of the span, oldest first, with its people by 
   const storm = buildStorm(span(2024, 2026, dated).result)
   assert.deepEqual(storm.people.map((person) => person.shortName), ['Ada Able', 'Baker', 'Cole', 'Dunn', 'Eve Able'])
   assert.deepEqual(storm.papers.map((paper) => [paper.year, paper.month, paper.team]), [
-    [2024, 1, [0, 1]], [2025, 2, [0, 1, 2]], [2026, 3, [0, 1]], [2026, 4, [0, 3]], [2026, 5, [4]],
+    [2024, 1, [0, 1]], [2025, 2, [0, 1, 2]], [2025, 7, [2, 3]], [2026, 3, [0, 1]], [2026, 4, [0, 3]], [2026, 5, [4]],
   ])
   // A paper goes under the first subject that fits, and the last one takes the rest.
   const medicines = LETTER_SUBJECTS.findIndex((subject) => subject.label === 'Drug safety and dosing')
@@ -405,9 +416,10 @@ test('the storm holds every paper of the span, oldest first, with its people by 
 
   // Each paper knows its journal, whichever way the list writes the name.
   const shelf = (name) => LETTER_JOURNALS.findIndex((journal) => journal.name === name)
-  assert.deepEqual(storm.papers.map((paper) => paper.shelf), ['Kidney International', 'JAMA', 'Kidney International', 'Kidney International', 'Kidney International'].map(shelf))
+  assert.deepEqual(storm.papers.map((paper) => paper.shelf), ['Kidney International', 'JAMA', 'JASN', 'Kidney International', 'Kidney International', 'Kidney International'].map(shelf))
   assert.deepEqual(storm.journals.filter(({ count }) => count > 0), [
     { name: 'JAMA', lead: true, count: 1 },
+    { name: 'JASN', lead: false, count: 1 },
     { name: 'Kidney International', lead: false, count: 4 },
   ])
 })

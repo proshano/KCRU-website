@@ -14,10 +14,10 @@ import Together from './components/Together'
 import { display } from './display'
 import styles from './letter.module.css'
 
-// The holiday letter from the investigators. Every paper is a snow crystal in one storm, which
-// settles into a different shape as each part of the letter comes by. The copy is fixed
-// (lib/yearInReviewLetter.js). The papers, the counts and the crystals come from the
-// publication list on each render.
+// The holiday letter from the investigators. Every publication is a snow crystal in one storm,
+// which settles into a different shape as each part of the letter comes by. The copy is fixed
+// (lib/yearInReviewLetter.js). The counts and the crystals come from the publication list on
+// each render.
 export const revalidate = 3600
 
 const FRAME = 'mx-auto w-full max-w-[84rem] px-6 md:px-12'
@@ -65,11 +65,11 @@ const loadLetter = cache(async () => {
 
 export async function generateMetadata() {
   const { letter, review, settings } = await loadLetter()
-  if (!review.totals.papers) return {}
+  if (!review.totals.publications) return {}
 
   const title = letter.name
   const description = normalizeDescription(
-    `${letter.title}. The ${pluralize(review.totals.papers, 'paper')} we published from ${letter.fromYear} to ${letter.toYear}, each one drawn as a snowflake.`
+    `${letter.title}. Our ${pluralize(review.totals.publications, 'publication')} from ${letter.fromYear} to ${letter.toYear}, each one drawn as a snowflake.`
   )
   const canonical = '/year-in-review'
   const image = {
@@ -90,7 +90,7 @@ export async function generateMetadata() {
 export default async function HolidayLetterPage() {
   const { letter, review, storm, opening, copy, photoOf, unfinished, settings } = await loadLetter()
   const { totals, investigators, pairs } = review
-  if (!totals.papers) return notFound()
+  if (!totals.publications) return notFound()
 
   const span = `${letter.fromYear} to ${letter.toYear}`
   const indexOf = new Map(storm.papers.map((paper, index) => [paper.id, index]))
@@ -126,24 +126,24 @@ export default async function HolidayLetterPage() {
         {/* How much */}
         <section className={`${HELD} h-[185svh]`}>
           <div data-formation="number" className={`${HOLD} ${FRAME} items-center`}>
-            <div data-number={totals.papers} className="h-[22svh] w-full max-w-[66rem] sm:h-[44svh] print:hidden" aria-hidden="true" />
+            <div data-number={totals.publications} className="h-[22svh] w-full max-w-[66rem] sm:h-[44svh] print:hidden" aria-hidden="true" />
             <p className={`${styles.landed} mt-[5svh] max-w-[40rem] text-balance text-center text-[clamp(1.15rem,2vw,1.6rem)] leading-snug text-white print:text-[#1a1a1a]`}>{opening[0]}</p>
           </div>
         </section>
         <section className={`${HELD} h-[185svh]`}>
           <div data-formation="number" className={`${HOLD} ${FRAME}`}>
             <ol className="m-0 flex list-none flex-col gap-y-[2svh] p-0 sm:flex-row sm:gap-x-[4vw]">
-              {review.years.map(({ year, papers }) => (
-                <li key={year} className="min-w-0 basis-0 text-center" style={{ flexGrow: String(papers).length }}>
-                  <div data-number={papers} data-year={year} className="mx-auto h-[19svh] w-[70vw] sm:h-[38svh] sm:w-full print:hidden" aria-hidden="true" />
+              {review.years.map(({ year, count }) => (
+                <li key={year} className="min-w-0 basis-0 text-center" style={{ flexGrow: String(count).length }}>
+                  <div data-number={count} data-year={year} className="mx-auto h-[19svh] w-[70vw] sm:h-[38svh] sm:w-full print:hidden" aria-hidden="true" />
                   <p className={`${styles.landed} mt-[1.6svh] text-lg text-white sm:mt-[4svh] sm:text-xl print:text-[#1a1a1a]`}>
-                    <span className="sr-only print:not-sr-only">{pluralize(papers, 'paper')} in </span>
+                    <span className="sr-only print:not-sr-only">{pluralize(count, 'publication')} in </span>
                     {year}{unfinished && year === letter.toYear ? ', so far' : ''}
                   </p>
                 </li>
               ))}
             </ol>
-            <p className={`${styles.landed} mt-[4svh] text-center text-[#b7a9d3] print:hidden`}>Papers we published each year</p>
+            <p className={`${styles.landed} mt-[4svh] text-center text-[#b7a9d3] print:hidden`}>Our publications each year</p>
           </div>
         </section>
 
@@ -154,7 +154,7 @@ export default async function HolidayLetterPage() {
               <div data-hush className="max-w-[60rem]">
                 <h2 className={HEADING}>Where we published</h2>
                 <p className={`${PROSE} mt-4`}>
-                  These journals published {journals.reduce((sum, { count }) => sum + count, 0)} of our {pluralize(totals.papers, 'paper')}.
+                  Of our {pluralize(totals.publications, 'publication')}, {journals.reduce((sum, { count }) => sum + count, 0)} were in these journals.
                 </p>
               </div>
               {[true, false].map((first) => (
@@ -165,7 +165,7 @@ export default async function HolidayLetterPage() {
                       <p data-hush className={`${styles.landed} mt-2 text-[13px] leading-snug text-[#d9cfec] sm:text-[15px] print:text-[#333]`}>
                         <span className="font-semibold text-white print:text-[#1a1a1a]">{name}</span>
                         <br />
-                        {pluralize(count, 'paper')}
+                        {pluralize(count, 'publication')}
                       </p>
                     </li>
                   ))}
@@ -200,8 +200,8 @@ export default async function HolidayLetterPage() {
         {/* What about */}
         <section className={`${HELD} lg:h-[180svh]`}>
           <div data-formation="subjects" className={`${HOLD} ${FRAME} py-[5svh]`}>
-            <div data-hush className="max-w-[60rem]">
-              <h2 className={HEADING}>What the papers were about</h2>
+            <div data-hush className="max-w-[60rem] xl:max-w-none">
+              <h2 className={HEADING}>What the publications were about</h2>
             </div>
             <ul className="m-0 mt-[2.5svh] flex list-none flex-wrap justify-center gap-y-[2.5svh] p-0">
               {storm.subjects.filter(({ count }) => count > 0).map(({ label, tip, count }) => (
@@ -210,7 +210,7 @@ export default async function HolidayLetterPage() {
                   <p className={`${styles.landed} mt-2 text-[15px] leading-snug text-[#d9cfec] print:text-[#333]`}>
                     <span className="font-semibold text-white print:text-[#1a1a1a]">{label}</span>
                     <br />
-                    {pluralize(count, 'paper')}
+                    {pluralize(count, 'publication')}
                   </p>
                 </li>
               ))}

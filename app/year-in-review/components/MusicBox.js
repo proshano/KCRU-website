@@ -56,7 +56,7 @@ export default function MusicBox() {
         </button>
       </div>
       <p className="mt-4 max-w-md text-[13px] leading-relaxed text-[#b7a9d3]">
-        Each of us is a note. A paper we wrote together is a chord, and each bar is a month.
+        Each of us is a note. A publication we share is a chord, and each bar is a month.
       </p>
       {playing && away && (
         <div data-control className="fixed left-1/2 top-4 z-50 flex w-[min(23rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-4 rounded-full border border-white/20 bg-[#1a0f36]/90 py-2 pl-5 pr-2 text-sm text-white shadow-2xl backdrop-blur-md">

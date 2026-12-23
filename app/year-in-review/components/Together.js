@@ -48,7 +48,7 @@ export default function Together({ seats, period, children }) {
       <div
         data-formation="people"
         role="group"
-        aria-label={`The investigators who shared papers ${period}. Choose a face to see that person's co-authors.`}
+        aria-label={`The investigators who published together ${period}. Choose a face to see that person's co-authors.`}
         className="relative order-first mx-auto aspect-square w-full max-w-[min(82svh,46rem)] lg:order-none print:hidden"
         onMouseLeave={() => setHovered(null)}
       >
@@ -61,7 +61,7 @@ export default function Together({ seats, period, children }) {
               type="button"
               data-face={person}
               aria-pressed={pinned === person}
-              aria-label={`${people[person].name}: shared papers with ${pluralize(partners[person].length, 'investigator')}`}
+              aria-label={`${people[person].name}: published with ${pluralize(partners[person].length, 'investigator')}`}
               onMouseEnter={() => setHovered(person)}
               onFocus={() => setHovered(person)}
               onBlur={() => setHovered(null)}
@@ -99,12 +99,12 @@ function Coauthors({ person, partners, people, period }) {
       {person.name}
     </a>
   )
-  if (!partners.length) return <>{name} did not share a paper with another of us {period}.</>
+  if (!partners.length) return <>{name} did not share a publication with another of us {period}.</>
   return (
     <>
-      {name} shared papers with {partners.length} of us {period}:{' '}
+      {name} published with {partners.length} of us {period}:{' '}
       {partners
-        .map((partner, index) => `${people[partner.person].shortName} (${index ? partner.count : pluralize(partner.count, 'paper')})`)
+        .map((partner, index) => `${people[partner.person].shortName} (${index ? partner.count : pluralize(partner.count, 'publication')})`)
         .join(', ')}
       .
     </>
