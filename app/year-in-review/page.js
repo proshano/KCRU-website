@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
 import { getCachedPublicationsDisplay } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
-import { buildOpenGraph, buildTwitterMetadata, normalizeDescription } from '@/lib/seo'
+import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription } from '@/lib/seo'
+import { getShareButtons, shareIcons } from '@/lib/sharing'
 import { buildYearsInReview, pluralize } from '@/lib/yearInReview'
 import { buildLetterOpening, buildStorm, resolveLetter, seatPeople, yearInReviewLetter } from '@/lib/yearInReviewLetter'
 import Crystal from './components/Crystal'
@@ -19,6 +20,8 @@ import styles from './letter.module.css'
 // (lib/yearInReviewLetter.js). The counts and the crystals come from the publication list on
 // each render.
 export const revalidate = 3600
+
+const PATH = '/year-in-review'
 
 const FRAME = 'mx-auto w-full max-w-[84rem] px-6 md:px-12'
 const PROSE = 'text-pretty text-[17px] leading-[1.75] text-[#d9cfec] print:text-[#333]'
@@ -65,7 +68,7 @@ export async function generateMetadata() {
   const description = normalizeDescription(
     `${letter.title}: ${letter.subtitle.toLowerCase()}. Our ${pluralize(review.totals.publications, 'publication')} from ${letter.fromYear} to ${letter.toYear}, each one drawn as a snowflake.`
   )
-  const canonical = '/year-in-review'
+  const canonical = PATH
   const image = {
     url: letter.shareImage,
     width: 1200,
@@ -92,6 +95,12 @@ export default async function HolidayLetterPage() {
   const unitName = settings?.unitName || 'London Kidney Clinical Research'
   const news = copy.sections.find((section) => section.people.length > 0)
   const stories = copy.sections.filter((section) => section !== news)
+  // LinkedIn takes only the address and shows the picture and description from the metadata.
+  const share = getShareButtons({
+    title: letter.title,
+    laySummary: `${letter.title}: ${letter.subtitle.toLowerCase()}. ${letter.presenter}.`,
+    url: `${getSiteBaseUrl()}${PATH}`,
+  })
 
   return (
     <article data-letter>
@@ -241,6 +250,16 @@ export default async function HolidayLetterPage() {
               <span className="block text-[clamp(2.4rem,5vw,4.2rem)] leading-tight">{letter.signOff}</span>
               <span className="block text-[clamp(1.35rem,2.4vw,2rem)] leading-tight">{unitName}</span>
             </p>
+            <ul className="m-0 flex list-none flex-wrap justify-center gap-3 p-0 pt-4 print:hidden">
+              {share.map(({ platform, label, url, ariaLabel }) => (
+                <li key={platform}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel} className="inline-flex min-h-12 items-center gap-3 rounded-full border border-white/30 bg-[#1a0f36]/70 px-6 text-[17px] font-semibold text-white transition hover:border-white hover:bg-white hover:text-[#1b1038] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                    <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: shareIcons[platform] }} />
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
         <svg viewBox="0 0 1440 110" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px block h-16 w-full sm:h-28 print:hidden" aria-hidden="true">
