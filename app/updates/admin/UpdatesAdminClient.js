@@ -139,6 +139,9 @@ export default function UpdatesAdminClient() {
   const [customSubject, setCustomSubject] = useState('')
   const [customMessage, setCustomMessage] = useState('')
   const [customSignature, setCustomSignature] = useState('')
+  const [customLinkUrl, setCustomLinkUrl] = useState('')
+  const [customLinkLabel, setCustomLinkLabel] = useState('')
+  const [customImageUrl, setCustomImageUrl] = useState('')
   const [customFilters, setCustomFilters] = useState(DEFAULT_CUSTOM_FILTERS)
   const [customAudienceCount, setCustomAudienceCount] = useState(null)
   const [customSending, setCustomSending] = useState(false)
@@ -188,6 +191,9 @@ export default function UpdatesAdminClient() {
     setCustomSubject('')
     setCustomMessage('')
     setCustomSignature('')
+    setCustomLinkUrl('')
+    setCustomLinkLabel('')
+    setCustomImageUrl('')
     setCustomFilters(DEFAULT_CUSTOM_FILTERS)
     setCustomAudienceCount(null)
     setCustomSending(false)
@@ -744,6 +750,9 @@ export default function UpdatesAdminClient() {
           subject,
           message,
           signature: customSignature,
+          linkUrl: customLinkUrl,
+          linkLabel: customLinkLabel,
+          imageUrl: customImageUrl,
           filters: customFilters,
         }),
       })
@@ -1339,6 +1348,41 @@ export default function UpdatesAdminClient() {
                 onChange={(event) => setCustomMessage(event.target.value)}
                 rows={6}
                 placeholder="Write your message here. Use blank lines to separate paragraphs."
+                className="w-full border border-black/10 px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-purple"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="custom-newsletter-link" className="text-sm font-medium">Button link (optional)</label>
+                <input
+                  id="custom-newsletter-link"
+                  type="url"
+                  value={customLinkUrl}
+                  onChange={(event) => setCustomLinkUrl(event.target.value)}
+                  placeholder="https://londonkidney.ca/..."
+                  className="w-full border border-black/10 px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-purple"
+                />
+              </div>
+              <div>
+                <label htmlFor="custom-newsletter-link-label" className="text-sm font-medium">Button text</label>
+                <input
+                  id="custom-newsletter-link-label"
+                  type="text"
+                  value={customLinkLabel}
+                  onChange={(event) => setCustomLinkLabel(event.target.value)}
+                  placeholder="Read more"
+                  className="w-full border border-black/10 px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-purple"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="custom-newsletter-image" className="text-sm font-medium">Picture address (optional, shown at the top)</label>
+              <input
+                id="custom-newsletter-image"
+                type="url"
+                value={customImageUrl}
+                onChange={(event) => setCustomImageUrl(event.target.value)}
+                placeholder="https://londonkidney.ca/..."
                 className="w-full border border-black/10 px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-purple"
               />
             </div>

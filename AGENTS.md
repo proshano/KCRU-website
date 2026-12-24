@@ -129,7 +129,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 
 - Publication newsletter dispatch lives at `/api/updates/publication-newsletter/dispatch` with admin endpoints `/api/updates/publication-newsletter/admin` and `/api/updates/publication-newsletter/send`.
 - Research digest import/monitor/send lives at `/api/research-digest/import`, `/api/research-digest/admin`, and `/api/updates/research-digest/dispatch`; the optional diagnostic UI is `/admin/research-digest`.
-- Custom one-off newsletters send via `/api/updates/custom-newsletter` (filters by role/specialty/interest areas).
+- Custom one-off newsletters send via `/api/updates/custom-newsletter` (filters by role/specialty/interest areas). An optional button link and picture (https addresses only) go through `buildCustomNewsletterEmail`. The message itself is plain text, so an address typed into it is not made clickable.
 - Settings live in `siteSettings.publicationNewsletter`; send tracking uses `updateSubscriber.lastPublicationNewsletterSentAt` and `updateSubscriber.lastNewsletterSentAt`.
 - Research digest settings live in `siteSettings.researchDigest`; send tracking uses `updateSubscriber.lastResearchDigestSentAt` and `updateSubscriber.lastNewsletterSentAt`.
 - `siteSettings.researchDigest.publicEnabled` defaults to disabled. While disabled, keep public digest navigation/archive routes, discovery metadata, new subscription choices, and general subscriber delivery unavailable; imports, admin diagnostics, and explicitly configured pilot or update-testing delivery remain available for development.

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { sanityFetch, writeClient } from '@/lib/sanity'
 import { sendEmail } from '@/lib/email'
-import { buildCustomNewsletterEmail } from '@/lib/customNewsletterEmailTemplate'
+import { buildCustomNewsletterEmail, normalizeEmailAddressUrl } from '@/lib/customNewsletterEmailTemplate'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 import { getScopedAdminSession } from '@/lib/adminSessions'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
@@ -127,6 +127,9 @@ export async function POST(request) {
 
   const subject = sanitizeString(body?.subject)
   const message = typeof body?.message === 'string' ? body.message.trim() : ''
+  const linkUrl = sanitizeString(body?.linkUrl)
+  const linkLabel = sanitizeString(body?.linkLabel)
+  const imageUrl = sanitizeString(body?.imageUrl)
   const dryRun = Boolean(body?.dryRun)
   const filters = body?.filters || {}
 
@@ -163,6 +166,12 @@ export async function POST(request) {
     }
     if (!message) {
       return NextResponse.json({ ok: false, error: 'Message is required.' }, { status: 400, headers: CORS_HEADERS })
+    }
+    if ([linkUrl, imageUrl].some((url) => url && !normalizeEmailAddressUrl(url))) {
+      return NextResponse.json(
+        { ok: false, error: 'The link and picture must be full web addresses that start with https://.' },
+        { status: 400, headers: CORS_HEADERS }
+      )
     }
   }
 
@@ -228,6 +237,9 @@ export async function POST(request) {
         message,
         manageUrl,
         signature,
+        linkUrl,
+        linkLabel,
+        imageUrl,
       })
 
       try {
