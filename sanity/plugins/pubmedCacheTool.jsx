@@ -1,25 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { definePlugin } from 'sanity'
+import { definePlugin, useClient } from 'sanity'
 import { Badge, Box, Button, Card, Flex, Heading, Spinner, Stack, Text, TextInput } from '@sanity/ui'
 import { DatabaseIcon, SearchIcon } from '@sanity/icons'
 
-const PROJECT_ID = process.env.SANITY_STUDIO_PROJECT_ID
-const DATASET = process.env.SANITY_STUDIO_DATASET
 const WORKFLOW_URL =
   process.env.SANITY_STUDIO_PUBMED_WORKFLOW_URL ||
   'https://github.com/proshano/KCRU-website/actions/workflows/pubmed-refresh.yml'
-const HAS_STUDIO_CONFIG = Boolean(PROJECT_ID && DATASET)
-
-async function fetchSanityQuery(query) {
-  if (!HAS_STUDIO_CONFIG) throw new Error('Sanity Studio project and dataset are not configured.')
-  const encoded = encodeURIComponent(query)
-  const response = await fetch(
-    `https://${PROJECT_ID}.api.sanity.io/v2024-01-01/data/query/${DATASET}?query=${encoded}`
-  )
-  if (!response.ok) throw new Error(`Sanity query failed (${response.status}).`)
-  const data = await response.json()
-  return data.result
-}
 
 function formatDate(value) {
   if (!value) return 'Never'
@@ -35,6 +21,9 @@ function formatDate(value) {
 }
 
 function PubmedCacheTool() {
+  // Reads as the person signed in to the Studio. A plain request to the data API carries
+  // no sign-in and gets nothing from a private dataset.
+  const client = useClient({ apiVersion: '2024-01-01' })
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -44,7 +33,7 @@ function PubmedCacheTool() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const result = await fetchSanityQuery(`*[_type == "pubmedCache" && _id == "pubmedCache"][0]{
+      const result = await client.fetch(`*[_type == "pubmedCache" && _id == "pubmedCache"][0]{
         lastRefreshedAt,
         refreshInProgress,
         "totalPublications": stats.totalPublications,
@@ -57,7 +46,7 @@ function PubmedCacheTool() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [client])
 
   useEffect(() => {
     fetchStatus()
@@ -74,7 +63,7 @@ function PubmedCacheTool() {
 
     setSearching(true)
     try {
-      const publications = await fetchSanityQuery(`*[_type == "pubmedCache"][0].publications[]{
+      const publications = await client.fetch(`*[_type == "pubmedCache" && _id == "pubmedCache"][0].publications[]{
         publicationKey,
         pmid,
         doi,
@@ -99,7 +88,7 @@ function PubmedCacheTool() {
     } finally {
       setSearching(false)
     }
-  }, [searchQuery])
+  }, [client, searchQuery])
 
   const openWorkflow = () => {
     if (typeof window !== 'undefined') {

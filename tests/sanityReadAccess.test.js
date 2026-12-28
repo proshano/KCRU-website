@@ -121,6 +121,16 @@ test('every Sanity client in app/ and lib/ is one of the shared ones', () => {
   assert.match(read('lib/sanity/client.js'), /token:\s*process\.env\.SANITY_API_TOKEN/)
 })
 
+test('Studio code reads the dataset as the signed-in person', () => {
+  // The Studio runs in the browser, so it can hold no token. useClient and getClient send the
+  // person's session; a plain request to the data API sends none and gets nothing from a
+  // private dataset, which looks like an empty tool and not like an error.
+  const offenders = [...sourceFiles(join(ROOT, 'sanity')), join(ROOT, 'sanity.config.js')]
+    .filter((file) => /api(cdn)?\.sanity\.io|\/data\/query\//.test(readFileSync(file, 'utf8')))
+    .map((file) => relative(ROOT, file))
+  assert.deepEqual(offenders, [])
+})
+
 test('scripts that build their own client give it a token', () => {
   const offenders = sourceFiles(join(ROOT, 'scripts'))
     .filter((file) => {
