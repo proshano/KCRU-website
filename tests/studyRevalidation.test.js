@@ -8,6 +8,19 @@ function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 }
 
+// A study whose Studio draft carries another address than its published record.
+const dataset = [
+  { _id: 'study', _type: 'trialSummary', title: 'Study', slug: { current: 'old-name' } },
+  { _id: 'drafts.study', _type: 'trialSummary', title: 'Study', slug: { current: 'new-name' } },
+  { _id: 'other', _type: 'trialSummary', title: 'Other', slug: { current: 'other' } },
+]
+
+async function slugsFrom(query) {
+  const params = { ids: ['study', 'drafts.study'] }
+  const docs = await (await evaluate(parse(query, { params }), { dataset, params })).get()
+  return docs.map((doc) => doc.slug).sort()
+}
+
 test('a study write refreshes the home page, the list, and the page at every slug', () => {
   assert.deepEqual(studyPagePaths(['alpha']), ['/', '/trials', '/trials/alpha'])
   assert.deepEqual(studyPagePaths(['alpha', ' alpha ', 'beta']), ['/', '/trials', '/trials/alpha', '/trials/beta'])
@@ -18,16 +31,28 @@ test('a study write refreshes the home page, the list, and the page at every slu
 test('removing a study refreshes the pages of its published record and its Studio draft', async () => {
   const route = source('app/api/trials/manage/route.js')
   const query = route.match(/function getStudyDocsForRemoval\([\s\S]*?`([^`]+)`,\n/)[1]
-  const dataset = [
-    { _id: 'study', _type: 'trialSummary', title: 'Study', slug: { current: 'old-name' } },
-    { _id: 'drafts.study', _type: 'trialSummary', title: 'Study', slug: { current: 'new-name' } },
-    { _id: 'other', _type: 'trialSummary', title: 'Other', slug: { current: 'other' } },
-  ]
-  const params = { ids: ['study', 'drafts.study'] }
-  const docs = await (await evaluate(parse(query, { params }), { dataset, params })).get()
 
-  assert.deepEqual(docs.map((doc) => doc.slug).sort(), ['new-name', 'old-name'])
+  assert.deepEqual(await slugsFrom(query), ['new-name', 'old-name'])
   assert.match(route, /revalidateStudyPages\(\.\.\.docs\.map\(\(doc\) => doc\.slug\)\)/)
+})
+
+test('saving a study also refreshes the pages at the addresses it had before', async () => {
+  const approvals = source('lib/studyApprovals.js')
+  const patch = approvals.match(/function applyStudyPatch\([\s\S]*?\n}\n/)[0]
+  const query = patch.match(/`([^`]+)`,\n/)[1]
+
+  assert.deepEqual(await slugsFrom(query), ['new-name', 'old-name'])
+  assert.match(patch, /return docs\.map\(\(doc\) => doc\.slug\)/)
+
+  // A direct publish and both ways to approve a submission pass them on.
+  assert.match(approvals, /previousSlugs = await applyStudyPatch\([\s\S]*slugs: \[slugValue, \.\.\.previousSlugs\]/)
+  assert.match(
+    source('app/api/trials/manage/route.js'),
+    /previousSlugs = await applyStudyPatch\([\s\S]*revalidateStudyPages\(slugValue, \.\.\.previousSlugs\)/
+  )
+  for (const route of ['app/api/trials/approvals/route.js', 'app/api/trials/approvals/quick/route.js']) {
+    assert.match(source(route), /revalidateStudyPages\(\.\.\.result\.slugs\)/, route)
+  }
 })
 
 test('the study page reads the study from the live API', () => {

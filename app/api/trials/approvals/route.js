@@ -155,7 +155,7 @@ export async function PATCH(request) {
         console.error('[approvals] rejection email failed', error)
       }
     } else {
-      revalidateStudyPages(result.slug)
+      revalidateStudyPages(...result.slugs)
     }
 
     return NextResponse.json({ ok: true, reinstated: result.reinstated || null }, { headers: CORS_HEADERS })

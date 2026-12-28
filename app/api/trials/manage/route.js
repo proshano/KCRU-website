@@ -756,7 +756,7 @@ export async function PATCH(request) {
           slugValue = await ensureUniqueSlug({ baseSlug, excludeId: resolvedId, sanityFetch })
         }
       }
-      await applyStudyPatch({
+      const previousSlugs = await applyStudyPatch({
         writeClient,
         studyId: resolvedId,
         fields: buildPatchFields(payload, slugValue),
@@ -768,7 +768,7 @@ export async function PATCH(request) {
         reviewedBy: session?.email,
       })
       await supersedePromise
-      revalidateStudyPages(slugValue)
+      revalidateStudyPages(slugValue, ...previousSlugs)
       return NextResponse.json(
         { ok: true, studyId: resolvedId, directPublish: true, supersededCount },
         { headers: CORS_HEADERS }

@@ -67,7 +67,7 @@ export async function GET(request) {
         console.error('[approvals-quick] rejection email failed', error)
       }
     } else {
-      revalidateStudyPages(result.slug)
+      revalidateStudyPages(...result.slugs)
     }
 
     return NextResponse.redirect(
