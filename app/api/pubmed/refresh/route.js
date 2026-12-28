@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { resolvePublicationClassificationSettings } from '@/lib/classificationSettings'
 import { revalidateAfterPublicationWrite } from '@/lib/publicationRevalidation'
 import { sanityFetch, queries } from '@/lib/sanity'
+import { assertSiteSettingsLoaded } from '@/lib/sanityReadAccess'
 import { refreshPubmedCache } from '@/lib/publications'
 import { readCache } from '@/lib/pubmedCache'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
@@ -94,7 +95,8 @@ export async function POST(request) {
 
 async function runRefresh({ isCron = false } = {}) {
   try {
-    const settings = (await sanityFetch(queries.siteSettings)) || {}
+    // Same guard as scripts/refresh-pubmed-cache.js: never refresh from an unreadable dataset.
+    const settings = assertSiteSettingsLoaded(await sanityFetch(queries.siteSettings))
     console.info('[pubmed] Sanity settings loaded', {
       llmProvider: settings.llmProvider,
       llmModel: settings.llmModel,

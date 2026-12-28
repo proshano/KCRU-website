@@ -34,6 +34,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 - Use Tailwind classes for styling unless a nearby component already uses `styled-components`.
 - Node scripts are ESM (`"type": "module"`); use `import` syntax.
 - Prefer `lib/sanity.js` for general reads/writes (`client` reads through the CDN in production, `liveClient` always asks the live API; see Data Refresh for when that matters); `lib/sanity/client.js` is a no-CDN client for maintenance checks.
+- Never build another Sanity client in `app/` or `lib/`: a client without the read token reads nothing from a private dataset (enforced by `tests/sanityReadAccess.test.js`).
 - Public navigation and dense link collections intentionally use `prefetch={false}` in several places to limit background requests and Vercel invocation noise; do not re-enable broad automatic prefetching without checking production impact.
 
 ## Page Performance
@@ -240,6 +241,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 - `.env.local` holds secrets (Sanity tokens, API keys). Never commit or echo values.
 - LLM provider keys must remain in server-only environment variables (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `TOGETHER_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, or `TYPESAFE_API_KEY` for the Jev classification evaluation). Sanity Studio code runs in the browser, so `SANITY_STUDIO_*` variables must never contain shared bearer tokens or server credentials.
 - Mutations require `SANITY_API_TOKEN` (used by `writeClient` in `lib/sanity.js`).
+- Reads use `SANITY_API_READ_TOKEN` (a Viewer token, used by `client` and `liveClient`) when it is set. It is server-only: never give it a `NEXT_PUBLIC_` or `SANITY_STUDIO_` name.
 - `NEXT_PUBLIC_SANITY_PROJECT_ID` and `NEXT_PUBLIC_SANITY_DATASET` are required for the app and scripts (no fallbacks).
 - `SANITY_STUDIO_PROJECT_ID` and `SANITY_STUDIO_DATASET` are required for the Studio (including cache tooling).
 
