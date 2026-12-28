@@ -223,6 +223,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 - NextAuth (Auth.js v4) with Azure AD lives in `lib/auth.js` and is exposed via `app/api/auth/[...nextauth]/route.js`.
 - Maintenance mode still uses `app/api/auth/route.js` for the `site-auth` cookie; NextAuth endpoints remain under `/api/auth/*`.
 - The login flow is in `app/login/page.js`, with a protected example at `app/protected/page.js`.
+- Refused and failed sign-ins come back to `/login` (`pages.error` in `lib/auth.js`), where `describeSignInError` in `lib/signInErrors.js` picks the message. When a callback fails, NextAuth puts the exception's own text in the address, so a code that is not listed gets the general message and is never displayed. NextAuth leaves the destination out of that address, so the page takes it from the callback cookie.
 - Client session context is provided by `app/components/AuthSessionProvider.js` only on login/admin/protected tool pages that need `useSession`; public pages do not include the global NextAuth session provider.
 - Access is allowlisted in Sanity: `siteSettings.studyApprovals.coordinatorEmails` (coordinators) plus `siteSettings.studyApprovals.admins` and `siteSettings.studyUpdates.admins` (admins). Sign-in is restricted to the allowlist and the domain list stored in `studyApprovals.coordinatorDomain` (one domain or a comma-separated list).
 - Role flags are stored on `session.user.access` (`admin`, `approvals`, `updates`, `coordinator`) and enforced in API routes via `lib/authAccess.js`.

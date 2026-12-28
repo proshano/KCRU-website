@@ -1,6 +1,7 @@
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import AuthButtons from '@/app/components/AuthButtons'
 import AuthSessionProvider from '@/app/components/AuthSessionProvider'
+import { describeSignInError } from '@/lib/signInErrors'
 
 const DEFAULT_CALLBACK = '/'
 
@@ -32,16 +33,19 @@ function resolveCallbackUrl(value, requestHeaders) {
 }
 
 export default async function LoginPage({ searchParams }) {
-  const [params, requestHeaders] = await Promise.all([searchParams, headers()])
+  const [params, requestHeaders, cookieStore] = await Promise.all([searchParams, headers(), cookies()])
   const referer = typeof requestHeaders?.get === 'function' ? requestHeaders.get('referer') : null
+  // After a refusal NextAuth leaves the page the person was heading for out of the address, but
+  // still has it in this cookie (the prefix is added on https).
+  const savedCallback = params?.error
+    ? cookieStore.get('__Secure-next-auth.callback-url') || cookieStore.get('next-auth.callback-url')
+    : null
   const callbackUrl =
     resolveCallbackUrl(params?.callbackUrl, requestHeaders) ||
+    resolveCallbackUrl(savedCallback?.value, requestHeaders) ||
     resolveCallbackUrl(referer, requestHeaders) ||
     DEFAULT_CALLBACK
-  const errorMessage =
-    params?.error === 'AccessDenied'
-      ? 'Your account is not on the allowlist. Contact the site administrator if you need access.'
-      : null
+  const errorMessage = describeSignInError(params?.error)
 
   return (
     <AuthSessionProvider>
