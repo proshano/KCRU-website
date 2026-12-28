@@ -1,7 +1,8 @@
+import { cache } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
-import { sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
+import { liveClient, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
 import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import JsonLd from '@/app/components/JsonLd'
 import {
@@ -25,6 +26,10 @@ const TEAM_STATUS_BADGES = {
 // Revalidate every 12 hours
 export const revalidate = 43200
 
+// Saving or removing a study rebuilds this page right away, and the result is kept for 12 hours.
+// Sanity's CDN can still answer with the previous copy then, so the study comes from the live API.
+const fetchTrial = cache((slug) => liveClient.fetch(queries.trialBySlug, { slug }))
+
 // Every study page is prerendered at deploy time, so a deploy does not leave the first
 // visitor to each study waiting for the render. New studies still render on demand.
 export async function generateStaticParams() {
@@ -34,7 +39,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const [trialRaw, settingsRaw] = await Promise.all([
-    sanityFetch(queries.trialBySlug, { slug }),
+    fetchTrial(slug),
     sanityFetch(queries.publicSiteSettings)
   ])
   
@@ -96,7 +101,7 @@ const statusConfig = {
 
 export default async function TrialDetailPage({ params }) {
   const { slug } = await params
-  const trialRaw = await sanityFetch(queries.trialBySlug, { slug })
+  const trialRaw = await fetchTrial(slug)
   
   if (!trialRaw) notFound()
   
