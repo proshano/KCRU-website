@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { avatarUrlFor, sanityFetch, queries } from '@/lib/sanity'
+import { avatarUrlFor, liveClient, sanityFetch, queries } from '@/lib/sanity'
 import TrialsClient from './TrialsClient'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import { isTrialMatchingAssistantEnabled } from '@/lib/trialMatchingSettings'
@@ -46,9 +46,11 @@ export async function generateMetadata() {
 // The ?area= filter is read in the browser (AreaParamSync in TrialsClient) so this page
 // stays prerendered; reading searchParams here would render it on every request.
 export default async function TrialsPage() {
+  // Saving or removing a study rebuilds this page right away. Sanity's CDN can still answer with
+  // the previous copy then, so the studies and the areas' study counts come from the live API.
   const [trialsRaw, areasRaw, pageContentRaw, settingsRaw] = await Promise.all([
-    sanityFetch(queries.trialSummaries),
-    sanityFetch(queries.therapeuticAreas),
+    liveClient.fetch(queries.trialSummaries),
+    liveClient.fetch(queries.therapeuticAreas),
     sanityFetch(queries.pageContent),
     sanityFetch(queries.publicSiteSettings),
   ])

@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ACTIVE_STUDY_STATUSES, avatarUrlFor, sanityFetch, queries, urlFor } from '@/lib/sanity'
+import { ACTIVE_STUDY_STATUSES, avatarUrlFor, liveClient, sanityFetch, queries, urlFor } from '@/lib/sanity'
 import { getHomepagePublicationsDisplay, getPublicationsSinceYear } from '@/lib/publicationsDisplay'
 import { getProvenanceIds, getPublicationKey } from '@/lib/publicationIdentity'
 import { getPublicationHref } from '@/lib/publicationUtils'
@@ -39,7 +39,8 @@ function parseAssetDimensions(dimensions) {
 export default async function HomePage() {
   const [settingsRaw, trialsRaw = [], researchersRaw = [], { publications, provenance }] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
-    sanityFetch(queries.homepageTrials),
+    // From the live API, because a study write rebuilds this page before Sanity's CDN has caught up.
+    liveClient.fetch(queries.homepageTrials),
     sanityFetch(queries.researcherCards),
     getHomepagePublicationsDisplay(),
   ])

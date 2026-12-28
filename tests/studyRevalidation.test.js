@@ -55,10 +55,19 @@ test('saving a study also refreshes the pages at the addresses it had before', a
   }
 })
 
-test('the study page reads the study from the live API', () => {
-  // The page is rebuilt right after a study is saved or removed and then kept for 12 hours. A
+test('the pages a study write rebuilds read their studies from the live API', () => {
+  // They are rebuilt right after a study is saved or removed and then kept for up to 12 hours. A
   // copy that the CDN had not refreshed yet would bring a removed study back for that long.
-  const page = source('app/trials/[slug]/page.js')
-  assert.match(page, /liveClient\.fetch\(queries\.trialBySlug,/)
-  assert.doesNotMatch(page, /sanityFetch\(queries\.trialBySlug/)
+  const reads = {
+    'app/page.js': ['homepageTrials'],
+    'app/trials/page.js': ['trialSummaries', 'therapeuticAreas'],
+    'app/trials/[slug]/page.js': ['trialBySlug'],
+  }
+  for (const [path, names] of Object.entries(reads)) {
+    const page = source(path)
+    for (const name of names) {
+      const clients = [...page.matchAll(new RegExp(`([\\w.]+)\\(queries\\.${name}\\b`, 'g'))].map((match) => match[1])
+      assert.deepEqual(clients, ['liveClient.fetch'], `${path} reads ${name} once, from the live API`)
+    }
+  }
 })
