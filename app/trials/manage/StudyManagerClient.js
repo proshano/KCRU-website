@@ -265,9 +265,12 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
     }
   }
 
-  const loadData = useCallback(async () => {
-    setError('')
-    setSuccess('')
+  // Clears old messages first, unless the caller has just set one that must outlast the reload.
+  const loadData = useCallback(async ({ keepMessages = false } = {}) => {
+    if (!keepMessages) {
+      setError('')
+      setSuccess('')
+    }
     if (!hasAuth && !DEV_PREVIEW_MODE) {
       setError('Sign in to load studies.')
       return null
@@ -809,7 +812,7 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
       } else {
         setBaselineSnapshot(formSnapshot)
       }
-      await loadData()
+      await loadData({ keepMessages: true })
       await deleteDraft({ silent: true })
     } catch (err) {
       setError(err.message || 'Submission failed')
@@ -1073,7 +1076,7 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={loadData}
+                onClick={() => loadData()}
                 disabled={loading}
                 className="inline-flex items-center justify-center border border-purple text-purple px-4 py-2 rounded hover:bg-purple/10 disabled:opacity-60"
               >
