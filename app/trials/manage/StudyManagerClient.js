@@ -1041,6 +1041,18 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
       ? 'Submit changes'
       : 'Submit new study'
   const savingLabel = canBypassApprovals ? 'Publishing...' : 'Submitting...'
+  const conflictNotice = conflict && (
+    <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 flex flex-wrap items-center gap-3">
+      <span>{conflict.message}</span>
+      <button
+        type="button"
+        onClick={handleReloadStudy}
+        className="font-medium underline underline-offset-2 hover:text-red-900"
+      >
+        Reload study
+      </button>
+    </div>
+  )
 
   return (
     <section
@@ -1263,18 +1275,7 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
                       )} are awaiting approval. Your edits build on them.`}
                 </p>
               )}
-              {conflict && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 flex flex-wrap items-center gap-3">
-                  <span>{conflict.message}</span>
-                  <button
-                    type="button"
-                    onClick={handleReloadStudy}
-                    className="font-medium underline underline-offset-2 hover:text-red-900"
-                  >
-                    Reload study
-                  </button>
-                </div>
-              )}
+              {conflictNotice}
               {canSubmit && (
                 <div className={`flex flex-wrap items-center gap-2 ${autosaveStatusClass}`}>
                   <span>{autosaveStatus}</span>
@@ -1698,7 +1699,11 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-end gap-3">
+          {/* The boxes at the top are out of sight from here, so the outcome of a save shows here too. */}
+          {conflictNotice}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+            {success && <p role="status" className="text-sm text-emerald-700">{success}</p>}
             <button
               type="submit"
               disabled={saving || deleting || !canSubmit || !hasChanges}
