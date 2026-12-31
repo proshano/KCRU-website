@@ -16,6 +16,7 @@ import {
   splitList,
 } from '@/app/trials/components/studyFormModel'
 import { getTherapeuticAreaLabel } from '@/lib/communicationOptions'
+import { publishedStudyId } from '@/lib/studyRecords'
 import {
   coordinatingSites,
   createTeamKey,
@@ -246,9 +247,10 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
   function findDuplicateByNctId(nctId, excludeId) {
     const normalized = normalizeNctId(nctId)
     if (!normalized) return null
+    const excluded = publishedStudyId(excludeId)
     return (
       trials.find(
-        (trial) => normalizeNctId(trial?.nctId) === normalized && trial?._id !== excludeId
+        (trial) => normalizeNctId(trial?.nctId) === normalized && publishedStudyId(trial?._id) !== excluded
       ) || null
     )
   }
@@ -437,9 +439,9 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
   // After a conflict, reopen the study so the form starts from the newest
   // pending change. The coordinator's own edits stay in their autosaved draft.
   async function handleReloadStudy() {
-    const studyId = form.id
+    const studyId = publishedStudyId(form.id)
     const data = await loadData()
-    const refreshed = data?.trials?.find((trial) => trial?._id === studyId)
+    const refreshed = data?.trials?.find((trial) => publishedStudyId(trial?._id) === studyId)
     if (refreshed) {
       handleSelectStudy(refreshed)
     }
@@ -1201,7 +1203,7 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
                   type="button"
                   onClick={() => handleSelectStudy(trial)}
                   className={`w-full text-left py-3 px-1 space-y-1 hover:bg-purple/5 ${
-                    form.id === trial._id ? 'bg-purple/10' : ''
+                    publishedStudyId(form.id) === publishedStudyId(trial._id) ? 'bg-purple/10' : ''
                   }`}
                 >
                   <div className="space-y-1">

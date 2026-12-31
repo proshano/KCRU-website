@@ -12,6 +12,7 @@ import {
   buildTrialSummaryDoc,
 } from '@/lib/studySubmissions'
 import { applyStudyPatch } from '@/lib/studyApprovals'
+import { onePerStudy, publishedStudyId } from '@/lib/studyRecords'
 import { revalidateStudyPages } from '@/lib/studyRevalidation'
 import {
   formatTeamError,
@@ -39,7 +40,7 @@ const DEV_PREVIEW_MODE = process.env.NODE_ENV !== 'production'
 // Manager can start a coordinator's edit from it instead of overwriting it. The
 // submitter's IP and browser stay approvals-only.
 const STUDY_LIST_QUERY = `
-  *[_type == "trialSummary"] | order(status asc, title asc) {
+  *[_type == "trialSummary" && !(_id in path("versions.**"))] | order(status asc, title asc) {
     ${STUDY_STAFF_PROJECTION},
     "pendingSubmission": *[_type == "studySubmission" && status == "pending" && studyRef._ref == ^._id]
       | order(submittedAt desc)[0]{ _id, submittedAt, "submittedByEmail": submittedBy.email, payload }
@@ -372,10 +373,11 @@ async function fetchCurrentStudy(id) {
   const cleaned = sanitizeString(id)
   if (!cleaned) return null
   const baseId = cleaned.replace(/^drafts\./, '')
-  return freshFetch(
-    `*[_type == "trialSummary" && _id in $ids] | order(_id asc)[0]{ ${STUDY_STAFF_PROJECTION} }`,
+  const records = await freshFetch(
+    `*[_type == "trialSummary" && _id in $ids]{ ${STUDY_STAFF_PROJECTION} }`,
     { ids: [baseId, `drafts.${baseId}`] }
   )
+  return onePerStudy(records || [])[0] || null
 }
 
 async function findDuplicateNctId({ nctId, excludeId }) {
@@ -387,7 +389,7 @@ async function findDuplicateNctId({ nctId, excludeId }) {
       nctId,
       "slug": slug.current
     }`,
-    { nctId, excludeId: excludeId || '' }
+    { nctId, excludeId: publishedStudyId(excludeId) }
   )
   return duplicate || null
 }
@@ -587,7 +589,7 @@ export async function GET(request) {
     return NextResponse.json(
       {
         ok: true,
-        trials: trialsRaw || [],
+        trials: onePerStudy(trialsRaw || []),
         meta,
         access: {
           canBypassApprovals: bypassApprovals,
@@ -816,7 +818,7 @@ export async function PATCH(request) {
       action: 'update',
       status: 'pending',
       submittedAt,
-      studyRef: { _type: 'reference', _ref: id },
+      studyRef: { _type: 'reference', _ref: currentStudy?._id || id },
       submittedBy,
       payload,
     })
