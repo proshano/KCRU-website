@@ -92,8 +92,11 @@ function buildManageUrl(token) {
 
 async function fetchStudies() {
   const fetcher = writeClient.config().token ? writeClient.fetch.bind(writeClient) : sanityFetch
+  // The write token also returns Studio drafts and release copies. Only published studies are emailed.
   const query = `
-    *[_type == "trialSummary" && status == "recruiting"] | order(featured desc, title asc) {
+    *[_type == "trialSummary" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))
+      && status == "recruiting"
+    ] | order(featured desc, title asc) {
       _id,
       status,
       title,

@@ -69,3 +69,11 @@ test('a submitted change is compared with the published study and refers to it',
   assert.match(lookup, /return onePerStudy\(records \|\| \[\]\)\[0\] \|\| null/)
   assert.match(route, /studyRef: { _type: 'reference', _ref: currentStudy\?\._id \|\| id }/)
 })
+
+test('the study update email lists published studies only, each once', async () => {
+  const dispatch = source('app/api/updates/study-email/dispatch/route.js')
+  const query = dispatch.match(/function fetchStudies\([\s\S]*?`([^`]+)`/)[1]
+  const rows = await run(query.replace("${studyTeamsProjection({ contact: 'full' })}", 'siteTeams'))
+
+  assert.deepEqual(rows.map((row) => row._id), ['alpha', 'foxtrot'])
+})
