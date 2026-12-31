@@ -264,6 +264,8 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
     setSuccess('')
     if (match.nctId) {
       setSearch(match.nctId)
+      // On narrow screens the list is above the form, so shortening it moves the form off screen.
+      setFormScrollRequest((count) => count + 1)
     }
   }
 
@@ -1043,6 +1045,31 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
       ? 'Submit changes'
       : 'Submit new study'
   const savingLabel = canBypassApprovals ? 'Publishing...' : 'Submitting...'
+  const outcomeNotice = (error || success || duplicateMatch) && (
+    <div className="text-sm">
+      {error && <p className="text-red-600">{error}</p>}
+      {success && <p className="text-emerald-700">{success}</p>}
+      {duplicateMatch && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+          <p className="text-sm font-medium">Matching study found</p>
+          <p className="text-sm">{duplicateMatch.title || 'Untitled study'}</p>
+          <p className="text-xs text-amber-900/80">
+            {duplicateMatch.nctId || 'No NCT ID'} - {duplicateMatch.slug || 'no-slug'}
+            {duplicateSites.length ? ` - coordinated by ${duplicateSites.join(', ')}` : ''}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleDuplicateSelect}
+              className="inline-flex items-center justify-center border border-amber-300 text-amber-900 px-3 py-1.5 rounded hover:bg-amber-100"
+            >
+              Open this study and add my team
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
   const conflictNotice = conflict && (
     <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 flex flex-wrap items-center gap-3">
       <span>{conflict.message}</span>
@@ -1118,31 +1145,7 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
           </div>
         )}
 
-        {(error || success || duplicateMatch) && (
-          <div className="text-sm">
-            {error && <p className="text-red-600">{error}</p>}
-            {success && <p className="text-emerald-700">{success}</p>}
-            {duplicateMatch && (
-              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-                <p className="text-sm font-medium">Matching study found</p>
-                <p className="text-sm">{duplicateMatch.title || 'Untitled study'}</p>
-                <p className="text-xs text-amber-900/80">
-                  {duplicateMatch.nctId || 'No NCT ID'} - {duplicateMatch.slug || 'no-slug'}
-                  {duplicateSites.length ? ` - coordinated by ${duplicateSites.join(', ')}` : ''}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDuplicateSelect}
-                    className="inline-flex items-center justify-center border border-amber-300 text-amber-900 px-3 py-1.5 rounded hover:bg-amber-100"
-                  >
-                    Open this study and add my team
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+        {outcomeNotice}
       </section>
 
       {canViewManager ? (
@@ -1266,6 +1269,8 @@ export default function StudyManagerClient({ adminMode = false } = {}) {
                   </button>
                 </div>
               </div>
+              {/* Below xl the study list comes between the Access box and this button. */}
+              {outcomeNotice && <div className="xl:hidden">{outcomeNotice}</div>}
               {pendingInfo && form.id && (
                 <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
                   {canBypassApprovals

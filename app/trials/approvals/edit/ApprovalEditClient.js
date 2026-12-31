@@ -914,7 +914,10 @@ export default function ApprovalEditClient() {
             </div>
           </section>
 
-          <div className="flex items-center justify-end gap-3">
+          {/* The messages at the top are out of sight from here, so they show here too. */}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+            {success && <p role="status" className="text-sm text-emerald-700">{success}</p>}
             <button
               type="submit"
               disabled={saving || loading || !hasChanges}
