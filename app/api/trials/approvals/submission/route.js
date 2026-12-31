@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { STUDY_STAFF_PROJECTION, sanityFetch, writeClient } from '@/lib/sanity'
 import { fetchSites, resolveSiteIds } from '@/lib/sites'
+import { publishedOnly } from '@/lib/studyRecords'
 import { normalizeStudyPayload, sanitizeString } from '@/lib/studySubmissions'
 import { formatTeamError, recruitingSites, validateSiteTeams } from '@/lib/studyTeams'
 import { getScopedAdminSession } from '@/lib/adminSessions'
@@ -97,8 +98,8 @@ export async function GET(request) {
         adminEmail: session.email,
         submission,
         meta: {
-          areas: areasRaw || [],
-          researchers: researchersRaw || [],
+          areas: publishedOnly(areasRaw),
+          researchers: publishedOnly(researchersRaw),
           sites,
         },
       },

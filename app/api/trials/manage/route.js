@@ -12,7 +12,7 @@ import {
   buildTrialSummaryDoc,
 } from '@/lib/studySubmissions'
 import { applyStudyPatch } from '@/lib/studyApprovals'
-import { onePerStudy, publishedStudyId } from '@/lib/studyRecords'
+import { onePerStudy, publishedOnly, publishedStudyId } from '@/lib/studyRecords'
 import { revalidateStudyPages } from '@/lib/studyRevalidation'
 import {
   formatTeamError,
@@ -154,7 +154,7 @@ async function loadMeta() {
     `),
     fetchSites(freshFetch),
   ])
-  return { areas: areas || [], researchers: researchers || [], sites }
+  return { areas: publishedOnly(areas), researchers: publishedOnly(researchers), sites }
 }
 
 // The first problem with a payload, worded for the form, or '' when it is valid.

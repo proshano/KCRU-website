@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { evaluate, parse } from 'groq-js'
-import { onePerStudy, publishedStudyId } from '../lib/studyRecords.js'
+import { onePerStudy, publishedOnly, publishedStudyId } from '../lib/studyRecords.js'
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -68,6 +68,17 @@ test('a submitted change is compared with the published study and refers to it',
 
   assert.match(lookup, /return onePerStudy\(records \|\| \[\]\)\[0\] \|\| null/)
   assert.match(route, /studyRef: { _type: 'reference', _ref: currentStudy\?\._id \|\| id }/)
+})
+
+test('the study forms offer published investigators, sites, and areas only, each once', () => {
+  assert.deepEqual(publishedOnly(dataset).map((record) => record._id), ['alpha', 'foxtrot'])
+  assert.deepEqual(publishedOnly(null), [])
+
+  // The Study Manager, then the approval editor. Both take their sites from fetchSites.
+  assert.match(route, /areas: publishedOnly\(areas\), researchers: publishedOnly\(researchers\), sites }/)
+  const editor = source('app/api/trials/approvals/submission/route.js')
+  assert.match(editor, /areas: publishedOnly\(areasRaw\),\s+researchers: publishedOnly\(researchersRaw\),\s+sites,/)
+  assert.match(source('lib/sites.js'), /Array\.isArray\(rows\) \? publishedOnly\(rows\) : \[\]/)
 })
 
 test('the study update email lists published studies only, each once', async () => {
