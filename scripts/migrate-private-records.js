@@ -8,6 +8,7 @@
  * emails already sent keep working.
  *
  * Old sign-in records move too. Nothing reads them any more, and they can be deleted in Studio.
+ * A type there is only one record of gets the id `<type>.main`, where Studio looks for it.
  *
  * Usage:
  *   npm run migrate:private-records              # rehearsal: Sanity checks each move, writes nothing
@@ -19,7 +20,7 @@
 
 import { pathToFileURL } from 'node:url'
 
-import { PRIVATE_RECORD_TYPES, privateRecordId } from '../lib/privateRecords.js'
+import { PRIVATE_RECORD_TYPES, PRIVATE_SINGLETONS, privateRecordId } from '../lib/privateRecords.js'
 
 export const MOVED_TYPES = [
   ...PRIVATE_RECORD_TYPES,
@@ -70,7 +71,7 @@ export function buildMove({ id, target, docs, referrers }) {
 /** Resolves to '' once the record is moved (or gone), else to the reason it was left alone. */
 export async function moveRecord(client, { id, type, inRelease }, { dryRun = true } = {}) {
   if (inRelease) return 'part of a Studio release'
-  const target = privateRecordId(type, id)
+  const target = privateRecordId(type, PRIVATE_SINGLETONS.includes(type) ? 'main' : id)
   for (let attempt = 1; ; attempt += 1) {
     const { docs, referrers } = await client.fetch(RECORD_QUERY, { id, ids: [id, `drafts.${id}`] })
     if (!docs.length) return ''

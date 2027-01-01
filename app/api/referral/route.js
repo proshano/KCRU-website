@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { sanityFetch, queries, writeClient } from '@/lib/sanity'
+import { queries, writeClient } from '@/lib/sanity'
 import { sendEmail } from '@/lib/email'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { getClientIp } from '@/lib/httpUtils'
@@ -209,7 +209,7 @@ export async function POST(request) {
   }
 
   // Fetch the study with every team's contact (server-only projection)
-  const studyRaw = await sanityFetch(queries.trialCoordinator, { slug: trimmedSlug })
+  const studyRaw = await writeClient.fetch(queries.trialCoordinator, { slug: trimmedSlug })
   const study = JSON.parse(JSON.stringify(studyRaw || {}))
 
   if (!study || !study._id) {

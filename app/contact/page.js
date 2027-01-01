@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import ContactForm from './ContactForm'
+import { fetchContactRouting } from '@/lib/contactRouting'
 import { sanityFetch, queries } from '@/lib/sanity'
 import { trainingContactCopy, trainingContactDefaults } from '@/lib/trainingPage'
 import { buildOpenGraph, buildTwitterMetadata, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
@@ -94,7 +95,7 @@ function buildPublicOptions(routing) {
 
 export default async function ContactPage() {
   const [routingRaw, locationsRaw, pageContentRaw] = await Promise.all([
-    sanityFetch(queries.contactRouting),
+    fetchContactRouting(),
     sanityFetch(queries.contactLocations),
     sanityFetch(queries.pageContent)
   ])

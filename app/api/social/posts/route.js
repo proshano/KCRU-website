@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { getScopedAdminSession } from '@/lib/adminSessions'
 import { getSessionAccess } from '@/lib/authAccess'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
-import { sanityFetch, writeClient } from '@/lib/sanity'
+import { writeClient } from '@/lib/sanity'
 import { getSiteBaseUrl } from '@/lib/seo'
 import { composeSocialPostDraft } from '@/lib/socialPostDrafting'
 import {
@@ -79,11 +79,10 @@ export async function GET(request) {
 
   try {
     const canWrite = Boolean(writeClient.config().token)
-    const fetchClient = canWrite ? writeClient : { fetch: sanityFetch }
     const [settings, fetchedRecords, promptDoc] = await Promise.all([
-      fetchSocialPostingSettings(fetchClient),
-      fetchSocialPostRecords(fetchClient, SOCIAL_NETWORK_X),
-      fetchSocialPostPrompt(fetchClient),
+      fetchSocialPostingSettings(writeClient),
+      fetchSocialPostRecords(writeClient, SOCIAL_NETWORK_X),
+      fetchSocialPostPrompt(writeClient),
     ])
 
     // Check queued posts in Buffer so the page shows what has been published.

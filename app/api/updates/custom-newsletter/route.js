@@ -8,6 +8,7 @@ import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
 import { ROLE_VALUES, SPECIALTY_VALUES } from '@/lib/communicationOptions'
 import { normalizeList, sanitizeString } from '@/lib/inputUtils'
 import { normalizeAllowedAudienceFilter } from '@/lib/newsletterAudienceFilters'
+import { UPDATE_EMAIL_TESTING } from '@/lib/staffSettings'
 import { filterSubscribersByTestEmails, normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 import { DELIVERABLE_SUBSCRIBER_FILTER, isSubscriberDeliverable } from '@/lib/updateSubscriberStatus'
 import {
@@ -91,12 +92,7 @@ async function resolveSignature(explicitSignature) {
 async function fetchUpdateEmailTesting() {
   const fetcher = writeClient.config().token ? writeClient.fetch.bind(writeClient) : sanityFetch
   const settings = await fetcher(
-    `*[_type == "siteSettings"][0]{
-      updateEmailTesting{
-        enabled,
-        recipients
-      }
-    }`
+    `*[_type == "siteSettings"][0]{ ${UPDATE_EMAIL_TESTING} }`
   )
   return normalizeUpdateEmailTesting(settings?.updateEmailTesting)
 }

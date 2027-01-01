@@ -11,6 +11,7 @@ import {
   isVercelCronRequest,
   normalizeNthWeekdaySchedule,
 } from '@/lib/cronUtils'
+import { UPDATE_EMAIL_TESTING } from '@/lib/staffSettings'
 import { filterSubscribersByTestEmails, normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 import { DELIVERABLE_SUBSCRIBER_FILTER, isSubscriberDeliverable } from '@/lib/updateSubscriberStatus'
 import {
@@ -126,10 +127,7 @@ async function fetchStudyUpdateSettings() {
         maxStudies,
         sendEmpty
       },
-      updateEmailTesting{
-        enabled,
-        recipients
-      }
+      ${UPDATE_EMAIL_TESTING}
     }
   `
   const settings = await fetcher(query)

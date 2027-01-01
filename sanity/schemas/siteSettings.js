@@ -5,12 +5,21 @@ import {
   TRIAL_COMMUNICATION_TITLE_PROMPT,
   TRIAL_COMMUNICATION_ELIGIBILITY_PROMPT,
 } from '../../lib/summaries.js'
+import { staffSetting } from '../../lib/staffSettings.js'
 import { ClassificationPromptInput } from '../components/ClassificationPromptInput.jsx'
 import { SystemPromptInput } from '../components/SystemPromptInput.jsx'
 import { TrialSummaryPromptInput } from '../components/TrialSummaryPromptInput.jsx'
 import { TrialCommunicationTitlePromptInput } from '../components/TrialCommunicationTitlePromptInput.jsx'
 import { TrialCommunicationEligibilityPromptInput } from '../components/TrialCommunicationEligibilityPromptInput.jsx'
 
+async function requireMaintenancePassword(enabled, { getClient }) {
+  if (!enabled) return true
+  const password = await getClient({ apiVersion: '2024-01-01' }).fetch(staffSetting('maintenancePassword'))
+  return password ? true : 'Set the maintenance password in Staff Settings first.'
+}
+
+// Anyone can read this document. Staff addresses and passwords go in Staff Settings
+// (lib/staffSettings.js) instead.
 const siteSettings = {
   name: 'siteSettings',
   title: 'Site Settings',
@@ -27,20 +36,9 @@ const siteSettings = {
           name: 'enabled',
           title: 'Enable Maintenance Mode',
           type: 'boolean',
-          description: 'Turn on to show under construction page to visitors',
-          initialValue: false
-        },
-        {
-          name: 'password',
-          title: 'Access Password',
-          type: 'string',
-          description: 'Password for privileged access during maintenance',
-          validation: (Rule) =>
-            Rule.custom((value, context) => {
-              const enabled = context?.parent?.enabled
-              if (!enabled) return true
-              return value ? true : 'Password required when maintenance mode is enabled.'
-            })
+          description: 'Turn on to show under construction page to visitors. The password to get past it is in Staff Settings.',
+          initialValue: false,
+          validation: (Rule) => Rule.custom(requireMaintenancePassword)
         },
         {
           name: 'title',
@@ -398,13 +396,6 @@ const siteSettings = {
           readOnly: true
         },
         {
-          name: 'backendUpdatedBy',
-          title: 'Classifier changed by',
-          type: 'string',
-          readOnly: true,
-          description: 'Filled in when the classifier is switched from /admin/classification-eval.'
-        },
-        {
           name: 'jevThresholdTopics',
           title: 'Jev threshold: Topics',
           type: 'number',
@@ -468,12 +459,6 @@ const siteSettings = {
       title: 'Contact Email',
       type: 'string',
       description: 'Optional fallback used when a contact reason does not provide a target email.'
-    },
-    {
-      name: 'replyToEmail',
-      title: 'Reply-To Email',
-      type: 'string',
-      description: 'Optional address to receive replies from website emails.'
     },
     {
       name: 'phone',
@@ -565,7 +550,7 @@ const siteSettings = {
       name: 'studyApprovals',
       title: 'Study Approvals',
       type: 'object',
-      description: 'Configure who can approve study submissions and receive approval notifications.',
+      description: 'The email domains staff can sign in from. Who can sign in is set at /admin/people.',
       fields: [
         {
           name: 'coordinatorDomain',
@@ -586,30 +571,6 @@ const siteSettings = {
                 ? 'Provide one or more valid domains separated by commas.'
                 : true
             })
-        },
-        {
-          name: 'coordinatorEmails',
-          title: 'Coordinator Emails',
-          type: 'array',
-          of: [{ type: 'string' }],
-          description: 'Allowlisted coordinator emails that can access the study manager.',
-          validation: Rule =>
-            Rule.custom((items = []) => {
-              const invalid = (items || []).find((item) => item && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(item))
-              return invalid ? 'Provide valid email addresses.' : true
-            })
-        },
-        {
-          name: 'admins',
-          title: 'Approval Admin Emails',
-          type: 'array',
-          of: [{ type: 'string' }],
-          description: 'Only these emails can request approval links and receive submission notifications.',
-          validation: Rule =>
-            Rule.custom((items = []) => {
-              const invalid = (items || []).find((item) => item && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(item))
-              return invalid ? 'Provide valid email addresses.' : true
-            })
         }
       ]
     },
@@ -623,20 +584,8 @@ const siteSettings = {
           name: 'enabled',
           title: 'Enable test mode',
           type: 'boolean',
-          description: 'When enabled, only the emails below will receive study updates and newsletters.',
+          description: 'When enabled, only the test addresses set at /admin/updates will receive study updates and newsletters.',
           initialValue: false
-        },
-        {
-          name: 'recipients',
-          title: 'Test recipient emails',
-          type: 'array',
-          of: [
-            {
-              type: 'string',
-              validation: Rule => Rule.regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, { name: 'email' })
-            }
-          ],
-          description: 'Only these addresses will receive update emails while test mode is enabled.'
         }
       ]
     },
@@ -644,20 +593,8 @@ const siteSettings = {
       name: 'studyUpdates',
       title: 'Study Update Emails',
       type: 'object',
-      description: 'Configure study update email settings and admin access.',
+      description: 'Configure study update email settings.',
       fields: [
-        {
-          name: 'admins',
-          title: 'Update Admin Emails',
-          type: 'array',
-          of: [{ type: 'string' }],
-          description: 'Only these emails can access the study update admin portal.',
-          validation: Rule =>
-            Rule.custom((items = []) => {
-              const invalid = (items || []).find((item) => item && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(item))
-              return invalid ? 'Provide valid email addresses.' : true
-            })
-        },
         {
           name: 'subjectTemplate',
           title: 'Email Subject Template',
@@ -776,18 +713,6 @@ const siteSettings = {
           title: 'Team name in posts',
           type: 'string',
           description: "How posts introduce the team's investigators, e.g. 'London Kidney' gives 'London Kidney investigators Amit Garg and Arsh Jain …'. Leave blank for 'London Kidney'.",
-        },
-        {
-          name: 'approverEmails',
-          title: 'Approval email recipients',
-          type: 'array',
-          of: [{ type: 'string' }],
-          description: 'Who receives the email about new publications that could be posted. Leave empty to use the Study Approvals admins.',
-          validation: Rule =>
-            Rule.custom((items = []) => {
-              const invalid = (items || []).find((item) => item && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(item))
-              return invalid ? 'Provide valid email addresses.' : true
-            })
         },
       ],
     },
@@ -992,15 +917,8 @@ const siteSettings = {
           name: 'pilotMode',
           title: 'Pilot Mode',
           type: 'boolean',
-          description: 'When enabled, research digest emails send only to the pilot recipients below.',
+          description: 'When enabled, research digest emails send only to the pilot recipients set at /admin/research-digest.',
           initialValue: false
-        },
-        {
-          name: 'pilotRecipients',
-          title: 'Pilot Recipients',
-          type: 'array',
-          description: 'Email addresses allowed to receive research digest emails while pilot mode is enabled.',
-          of: [{ type: 'string' }]
         },
         {
           name: 'llmProvider',

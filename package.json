@@ -23,6 +23,7 @@
     "migrate:social-posts": "node --import ./scripts/_preload-env.js scripts/migrate-social-posts-to-available.js",
     "migrate:site-teams": "node --import ./scripts/_preload-env.js scripts/migrate-site-teams.js",
     "migrate:private-records": "node --import ./scripts/_preload-env.js scripts/migrate-private-records.js",
+    "migrate:private-fields": "node --import ./scripts/_preload-env.js scripts/migrate-private-fields.js",
     "sites": "node --import ./scripts/_preload-env.js scripts/sites.js"
   },
   "keywords": [],

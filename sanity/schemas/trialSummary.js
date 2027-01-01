@@ -20,6 +20,7 @@
 
 import NctIdInput from '../components/NctIdInput'
 import AutoSlugInput from '../components/AutoSlugInput'
+import { studyContactsId } from '../../lib/studyContacts.js'
 
 const hasSiteTeams = ({ document }) => Array.isArray(document?.siteTeams) && document.siteTeams.length > 0
 
@@ -32,6 +33,23 @@ async function remindToKeepSlug(slug, { document, getClient }) {
   )
   if (!published || published === slug?.current || document.previousSlugs?.includes(published)) return true
   return `Links to the old address will stop working. To keep them, add "${published}" to Previous URL Slugs.`
+}
+
+// Anyone can read a published study. The contacts that are not shown are kept in a private
+// record (lib/studyContacts.js), which the Study Manager writes.
+function refuseHiddenContact(contact) {
+  const { name, role, email, phone, displayPublicly } = contact || {}
+  if (displayPublicly || !(name || role || email || phone)) return true
+  return 'Anyone can read a published study. Enter a contact that is not shown in the Study Manager (/trials/manage) instead.'
+}
+
+async function requireReferralEmail(acceptsReferrals, { parent, document, getClient }) {
+  if (!acceptsReferrals || parent?.contact?.email) return true
+  const email = await getClient({ apiVersion: '2024-01-01' }).fetch(
+    '*[_id == $id][0].teams[_key == $key][0].email',
+    { id: studyContactsId(document._id), key: parent._key }
+  )
+  return email ? true : 'Add a contact email before this team can accept referrals.'
 }
 
 const trialSummary = {
@@ -257,7 +275,9 @@ const trialSummary = {
               name: 'contact',
               title: 'Team contact',
               type: 'object',
-              description: 'The coordinator who answers inquiries and referrals for this team.',
+              description:
+                'The coordinator who answers inquiries and referrals for this team, when shown on the website. A contact that is not shown stays empty here. See it in the Study Manager (/trials/manage).',
+              validation: Rule => Rule.custom(refuseHiddenContact),
               fields: [
                 { name: 'name', title: 'Contact Name', type: 'string', description: 'e.g., Mikhaela Moore, RN' },
                 { name: 'role', title: 'Role', type: 'string', description: 'e.g., Study Coordinator, Research Nurse' },
@@ -267,8 +287,7 @@ const trialSummary = {
                   name: 'displayPublicly',
                   title: 'Display contact info publicly?',
                   type: 'boolean',
-                  initialValue: false,
-                  description: 'If false, the contact is used for referral routing only.'
+                  initialValue: false
                 }
               ]
             },
@@ -277,7 +296,8 @@ const trialSummary = {
               title: 'Accepts Referrals',
               type: 'boolean',
               initialValue: false,
-              description: 'Offer the "Refer a patient" form for this team. Requires a contact email.'
+              description: 'Offer the "Refer a patient" form for this team. Requires a contact email.',
+              validation: Rule => Rule.custom(requireReferralEmail)
             }
           ],
           preview: {
@@ -323,6 +343,7 @@ const trialSummary = {
       group: 'localInfo',
       hidden: hasSiteTeams,
       description: 'Replaced by the contact on each study team.',
+      validation: Rule => Rule.custom(refuseHiddenContact),
       fields: [
         { name: 'name', title: 'Contact Name', type: 'string' },
         { name: 'role', title: 'Role', type: 'string' },

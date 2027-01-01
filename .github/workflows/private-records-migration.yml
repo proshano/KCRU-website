@@ -3,12 +3,21 @@ name: Migrate Private Records
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-# Runs `npm run migrate:private-records` against the live dataset. The dry run has
-# Sanity check every move without writing anything; "apply" moves the records. The
-# log holds counts only. See "Private Records" in AGENTS.md.
+# Runs `npm run migrate:private-records` or `npm run migrate:private-fields` against the live
+# dataset. The dry run has Sanity check every change without writing anything; "apply" writes.
+# The log holds counts and field names only. See "Private Records" in AGENTS.md.
 on:
   workflow_dispatch:
     inputs:
+      step:
+        description: "Which step"
+        required: true
+        type: choice
+        default: move-records
+        options:
+          - move-records
+          - copy-staff-settings
+          - clear-public-copies
       mode:
         description: "What to do"
         required: true
@@ -39,15 +48,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Move the records
+      - name: Run the step
         env:
           NEXT_PUBLIC_SANITY_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_SANITY_PROJECT_ID }}
           NEXT_PUBLIC_SANITY_DATASET: ${{ secrets.NEXT_PUBLIC_SANITY_DATASET }}
           SANITY_API_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
+          STEP: ${{ inputs.step }}
           MODE: ${{ inputs.mode }}
         run: |
+          case "$STEP" in
+            move-records) set -- migrate:private-records -- ;;
+            copy-staff-settings) set -- migrate:private-fields -- --copy ;;
+            clear-public-copies) set -- migrate:private-fields -- ;;
+            *) echo "Unknown step: $STEP"; exit 1 ;;
+          esac
           case "$MODE" in
-            dry-run) npm run migrate:private-records ;;
-            apply) npm run migrate:private-records -- --apply ;;
+            dry-run) ;;
+            apply) set -- "$@" --apply ;;
             *) echo "Unknown mode: $MODE"; exit 1 ;;
           esac
+          npm run "$@"

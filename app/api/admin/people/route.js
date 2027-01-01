@@ -6,7 +6,7 @@ import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 import { sanitizeString } from '@/lib/inputUtils'
 import { extractEmailAddresses } from '@/lib/peopleSettings'
 import { PeopleSettingsError, buildPeopleView, fetchPeopleSettings, updatePeopleField } from '@/lib/peopleSettingsStore'
-import { sanityFetch, writeClient } from '@/lib/sanity'
+import { writeClient } from '@/lib/sanity'
 
 const CORS_HEADERS = buildCorsHeaders('GET, PATCH, OPTIONS')
 
@@ -34,8 +34,8 @@ function serverPilotRecipients() {
   return extractEmailAddresses(process.env.RESEARCH_DIGEST_PILOT_EMAILS || '').emails
 }
 
-async function loadView(client, access) {
-  const documents = await fetchPeopleSettings(client)
+async function loadView(access) {
+  const documents = await fetchPeopleSettings(writeClient)
   return buildPeopleView(documents, { access, serverPilotRecipients: serverPilotRecipients() })
 }
 
@@ -53,7 +53,7 @@ export async function GET(request) {
 
   try {
     const canWrite = Boolean(writeClient.config().token)
-    const view = await loadView(canWrite ? writeClient : { fetch: sanityFetch }, session.access)
+    const view = await loadView(session.access)
     return NextResponse.json(
       {
         ok: true,
@@ -108,7 +108,7 @@ export async function PATCH(request) {
         draftUpdated: Boolean(result.draftUpdated),
       }))
     }
-    const view = await loadView(writeClient, session.access)
+    const view = await loadView(session.access)
     return NextResponse.json(
       {
         ok: true,

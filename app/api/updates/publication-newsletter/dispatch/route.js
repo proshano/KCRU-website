@@ -8,6 +8,7 @@ import { readDisplayCache } from '@/lib/pubmedCache'
 import { getPublicationDate } from '@/lib/publicationUtils'
 import { mergeWithClassifications } from '@/lib/publicationsDisplay'
 import { isPublicationExcluded } from '@/lib/publicationExclusions'
+import { UPDATE_EMAIL_TESTING } from '@/lib/staffSettings'
 import { filterSubscribersByTestEmails, normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 import { DELIVERABLE_SUBSCRIBER_FILTER, PUBLISHED_SUBSCRIBER_FILTER, isSubscriberDeliverable } from '@/lib/updateSubscriberStatus'
 import { getWindowStart, hasWindowElapsed, parseLastGlobalSentAt } from '@/lib/publicationNewsletterWindow'
@@ -124,10 +125,7 @@ async function fetchNewsletterSettings() {
         sendEmpty,
         lastGlobalSentAt
       },
-      updateEmailTesting{
-        enabled,
-        recipients
-      }
+      ${UPDATE_EMAIL_TESTING}
     }
   `
   const settings = await fetcher(query)

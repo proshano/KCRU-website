@@ -7,6 +7,7 @@ import {
 } from '@/lib/publicationAttributionNotifications'
 import { fetchPublicationAttributionReviews } from '@/lib/publicationAttributionReview'
 import { writeClient } from '@/lib/sanity'
+import { SITE_SETTINGS, staffSetting } from '@/lib/staffSettings'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 const SITE_BASE_URL = (process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
@@ -55,12 +56,10 @@ export async function POST(request) {
     )
   }
   try {
-    const settings = await writeClient.fetch(`
-      *[_type == "siteSettings"][0] {
-        "enabled": publicationAttributionReview.enabled,
-        "recipients": studyApprovals.admins
-      }
-    `)
+    const settings = await writeClient.fetch(`{
+      "enabled": ${SITE_SETTINGS}.publicationAttributionReview.enabled,
+      "recipients": ${staffSetting('approvalAdmins')}
+    }`)
     if (settings?.enabled !== true) {
       return NextResponse.json({
         ok: true,

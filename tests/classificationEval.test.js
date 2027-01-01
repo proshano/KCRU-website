@@ -188,6 +188,7 @@ test('runClassificationEval classifies the sample, records both sides and stores
     const result = await runClassificationEval({ cache, client, fetch: fetchImpl, count: 5, seed: 3, label: 'test run', requestedBy: 'a@b.c' })
     assert.equal(result.persisted, true)
     assert.equal(created.length, 1)
+    assert.match(created[0]._id, /^classificationEvalRun\../)
     const run = result.run
     assert.equal(run._id, 'run-1')
     assert.equal(run._type, 'classificationEvalRun')
@@ -298,7 +299,7 @@ test('production classification settings are read with effective thresholds and 
 
   const written = await patchPublicationClassificationSettings(client, {
     thresholds: { topics: 0.65, studyDesign: 0.55 },
-    thresholdsSource: 'run-1 by a@b.c',
+    thresholdsSource: 'run-1',
   })
   assert.equal(patches.length, 1)
   assert.equal(patches[0].id, 'settings')
@@ -307,7 +308,7 @@ test('production classification settings are read with effective thresholds and 
   assert.equal(block.jevThresholdTopics, 0.65)
   assert.equal(block.jevThresholdStudyDesign, 0.55)
   assert.equal(block.jevThresholdExclude, 0.9, 'untouched thresholds survive')
-  assert.equal(block.thresholdsSource, 'run-1 by a@b.c')
+  assert.equal(block.thresholdsSource, 'run-1')
   assert.ok(block.thresholdsUpdatedAt)
   assert.equal(written.effectiveThresholds.topics, 0.65)
   assert.equal(written.effectiveThresholds.exclude, 0.9)

@@ -452,7 +452,7 @@ test('saveSocialPostPrompt creates the singleton on first use and sets the field
   const client = fakePromptWriteClient(null)
   await saveSocialPostPrompt(client, { text: '  Name every investigator.  ', actorEmail: 'Admin@Example.test', now: NOW })
   assert.equal(client.current._type, 'socialPostingPrompt')
-  assert.equal(client.current._id, 'socialPostingPrompt')
+  assert.equal(client.current._id, 'socialPostingPrompt.main')
   assert.equal(client.current.systemPrompt, 'Name every investigator.')
   assert.equal(client.current.updatedBy, 'admin@example.test')
   assert.equal(client.current.updatedAt, NOW.toISOString())
@@ -460,7 +460,7 @@ test('saveSocialPostPrompt creates the singleton on first use and sets the field
 
 test('saveSocialPostPrompt with a matching rev overwrites an existing custom prompt', async () => {
   const client = fakePromptWriteClient({
-    _id: 'socialPostingPrompt',
+    _id: 'socialPostingPrompt.main',
     _type: 'socialPostingPrompt',
     _rev: 'rev-1',
     systemPrompt: 'Old rules.',
@@ -472,14 +472,14 @@ test('saveSocialPostPrompt with a matching rev overwrites an existing custom pro
 })
 
 test('saveSocialPostPrompt reports a conflict on a stale rev, and when a doc already exists without one', async () => {
-  const stale = fakePromptWriteClient({ _id: 'socialPostingPrompt', _type: 'socialPostingPrompt', _rev: 'rev-2', systemPrompt: 'Current rules.' })
+  const stale = fakePromptWriteClient({ _id: 'socialPostingPrompt.main', _type: 'socialPostingPrompt', _rev: 'rev-2', systemPrompt: 'Current rules.' })
   await assert.rejects(
     saveSocialPostPrompt(stale, { text: 'New rules.', actorEmail: 'a@example.test', rev: 'rev-1', now: NOW }),
     (error) => { assert.equal(error.conflict, true); return true }
   )
   assert.equal(stale.current.systemPrompt, 'Current rules.')
 
-  const noRev = fakePromptWriteClient({ _id: 'socialPostingPrompt', _type: 'socialPostingPrompt', _rev: 'rev-2', systemPrompt: 'Current rules.' })
+  const noRev = fakePromptWriteClient({ _id: 'socialPostingPrompt.main', _type: 'socialPostingPrompt', _rev: 'rev-2', systemPrompt: 'Current rules.' })
   await assert.rejects(
     saveSocialPostPrompt(noRev, { text: 'New rules.', actorEmail: 'a@example.test', now: NOW }),
     (error) => { assert.equal(error.conflict, true); return true }
@@ -511,7 +511,7 @@ test('saveSocialPostPrompt: a second save using the rev from the first save succ
 
 test('resetSocialPostPrompt unsets the custom prompt and records who reset it', async () => {
   const client = fakePromptWriteClient({
-    _id: 'socialPostingPrompt',
+    _id: 'socialPostingPrompt.main',
     _type: 'socialPostingPrompt',
     _rev: 'rev-1',
     systemPrompt: 'Custom rules.',
@@ -524,7 +524,7 @@ test('resetSocialPostPrompt unsets the custom prompt and records who reset it', 
 })
 
 test('resetSocialPostPrompt also reports a conflict on a stale rev', async () => {
-  const client = fakePromptWriteClient({ _id: 'socialPostingPrompt', _type: 'socialPostingPrompt', _rev: 'rev-2', systemPrompt: 'Custom rules.' })
+  const client = fakePromptWriteClient({ _id: 'socialPostingPrompt.main', _type: 'socialPostingPrompt', _rev: 'rev-2', systemPrompt: 'Custom rules.' })
   await assert.rejects(
     resetSocialPostPrompt(client, { actorEmail: 'a@example.test', rev: 'rev-1', now: NOW }),
     (error) => { assert.equal(error.conflict, true); return true }
@@ -533,12 +533,11 @@ test('resetSocialPostPrompt also reports a conflict on a stale rev', async () =>
 
 // --- Records, sync and statuses ---------------------------------------------
 
-test('socialPostDocumentId is deterministic and Sanity-safe', () => {
+test('socialPostDocumentId is deterministic, private, and Sanity-safe', () => {
   const id = socialPostDocumentId('x', 'doi:10.1000/abc.def(1)')
   assert.equal(id, socialPostDocumentId('x', 'doi:10.1000/abc.def(1)'))
   assert.notEqual(id, socialPostDocumentId('x', 'doi:10.1000/other'))
-  assert.match(id, /^[A-Za-z0-9_-]+$/)
-  assert.match(id, /^socialPost-x-[0-9a-f]{40}$/)
+  assert.match(id, /^socialPost\.socialPost-x-[0-9a-f]{40}$/)
 })
 
 test('buildSocialPostRecord creates an available record with the lay summary and no post text', () => {
@@ -914,7 +913,7 @@ test('dispatch throws when no approvers are configured', async () => {
       markNotified: async () => {},
       now: NOW,
     }),
-    /No social media post approvers/
+    /No social media post recipients or approval admins/
   )
 })
 

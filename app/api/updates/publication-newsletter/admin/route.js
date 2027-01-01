@@ -4,6 +4,7 @@ import { sanitizeString } from '@/lib/studySubmissions'
 import { getScopedAdminSession } from '@/lib/adminSessions'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
+import { UPDATE_EMAIL_TESTING } from '@/lib/staffSettings'
 import { normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 import { PUBLISHED_SUBSCRIBER_FILTER } from '@/lib/updateSubscriberStatus'
 import { hasWindowElapsed, parseLastGlobalSentAt } from '@/lib/publicationNewsletterWindow'
@@ -84,10 +85,7 @@ export async function GET(request) {
           sendEmpty,
           lastGlobalSentAt
         },
-        updateEmailTesting{
-          enabled,
-          recipients
-        }
+        ${UPDATE_EMAIL_TESTING}
       }`
     )
 
@@ -204,10 +202,7 @@ export async function PATCH(request) {
           sendEmpty,
           lastGlobalSentAt
         },
-        updateEmailTesting{
-          enabled,
-          recipients
-        }
+        ${UPDATE_EMAIL_TESTING}
       }`
     )
 

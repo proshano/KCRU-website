@@ -28,6 +28,7 @@ import {
   getResearchDigestJournalGroups,
   getResearchDigestOpportunitySources,
 } from '@/lib/researchDigestConfig'
+import { patchStaffSettings, staffSetting } from '@/lib/staffSettings'
 import { normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 
 const CORS_HEADERS = buildCorsHeaders('GET, POST, PATCH, OPTIONS')
@@ -169,21 +170,31 @@ async function approveIssue(body) {
     .commit({ returnDocuments: false })
 }
 
-// The only write path to siteSettings in the app, so it is deliberately narrow: it reads the
-// stored researchDigest object, merges the form-owned keys over it, and writes that one field.
+// Deliberately narrow: it reads the stored researchDigest object, merges the form-owned keys
+// over it, and writes that one field. The pilot list goes to the private staff settings.
 async function patchSettings(body) {
-  const current = await writeClient.fetch(`*[_type == "siteSettings"][0]{ _id, researchDigest }`)
+  const fields = body?.fields || {}
+  const current = await writeClient.fetch(`*[_type == "siteSettings"][0]{
+    _id,
+    researchDigest,
+    "pilotRecipients": ${staffSetting('digestPilotRecipients')}
+  }`)
   if (!current?._id) {
     throw new Error('No siteSettings document exists yet. Create one in Sanity Studio first.')
   }
 
-  const next = buildDigestSettingsPatch(body?.fields || {}, current.researchDigest || {})
-  await writeClient
-    .patch(current._id)
-    .set({ researchDigest: next })
-    .commit({ returnDocuments: false })
+  const settings = buildDigestSettingsPatch(fields, {
+    ...current.researchDigest,
+    pilotRecipients: current.pilotRecipients || [],
+  })
+  const { pilotRecipients, ...researchDigest } = settings
+  const transaction = writeClient.transaction().patch(current._id, (patch) => patch.set({ researchDigest }))
+  if ('pilotRecipients' in fields) {
+    await patchStaffSettings(writeClient, transaction, { digestPilotRecipients: pilotRecipients })
+  }
+  await transaction.commit({ returnDocuments: false })
 
-  return next
+  return settings
 }
 
 async function buildEmailPreview(issueDate, settingsPayload) {

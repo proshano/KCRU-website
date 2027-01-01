@@ -9,9 +9,9 @@ import {
   ensureUniqueSlug,
   buildPatchFields,
   buildUnsetFields,
-  buildTrialSummaryDoc,
 } from '@/lib/studySubmissions'
-import { applyStudyPatch } from '@/lib/studyApprovals'
+import { applyStudyPatch, createStudy } from '@/lib/studyApprovals'
+import { studyContactsId } from '@/lib/studyContacts'
 import { privateRecordId } from '@/lib/privateRecords'
 import { onePerStudy, publishedOnly, publishedStudyId } from '@/lib/studyRecords'
 import { revalidateStudyPages } from '@/lib/studyRevalidation'
@@ -23,7 +23,7 @@ import {
   summarizeStudyChanges,
   validateSiteTeams,
 } from '@/lib/studyTeams'
-import { createAdminTokenSession, getScopedAdminSession, isAdminEmail } from '@/lib/adminSessions'
+import { createAdminTokenSession, getAdminEmails, getScopedAdminSession, isAdminEmail } from '@/lib/adminSessions'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
 import { getTherapeuticAreaLabel } from '@/lib/communicationOptions'
 import { escapeHtml } from '@/lib/escapeHtml'
@@ -99,12 +99,7 @@ function formatListHtml(items) {
 }
 
 async function getApprovalAdmins() {
-  const settings = await sanityFetch(`
-    *[_type == "siteSettings"][0]{
-      "admins": studyApprovals.admins
-    }
-  `)
-  const admins = (settings?.admins || []).map((email) => String(email).trim()).filter(Boolean)
+  const admins = await getAdminEmails('approvals')
   if (admins.length) return admins
   if (FALLBACK_NOTIFY_EMAIL) return [FALLBACK_NOTIFY_EMAIL]
   return []
@@ -117,15 +112,7 @@ async function canBypassApprovals(session) {
 }
 
 async function canRemoveStudies(session) {
-  const email = sanitizeString(session?.email).toLowerCase()
-  if (!email) return false
-  const settings = await writeClient.fetch(`
-    *[_type == "siteSettings"][0]{
-      "admins": studyApprovals.admins
-    }
-  `)
-  const admins = Array.isArray(settings?.admins) ? settings.admins : []
-  return admins.some((adminEmail) => sanitizeString(adminEmail).toLowerCase() === email)
+  return isAdminEmail(session?.email, 'approvals')
 }
 
 async function createApprovalSessionLink(email) {
@@ -560,6 +547,7 @@ async function removeStudyDocs({ docs, removedByEmail }) {
   for (const doc of docs) {
     transaction = transaction.delete(doc._id)
   }
+  transaction = transaction.delete(studyContactsId(studyIds[0]))
 
   await transaction.commit({ returnDocuments: false })
   return {
@@ -648,10 +636,10 @@ export async function POST(request) {
         )
       }
       const slugValue = await ensureUniqueSlug({ baseSlug, sanityFetch })
-      const created = await writeClient.create(buildTrialSummaryDoc(payload, slugValue))
+      const studyId = await createStudy({ writeClient, payload, slug: slugValue })
       revalidateStudyPages(slugValue)
       return NextResponse.json(
-        { ok: true, studyId: created?._id, directPublish: true },
+        { ok: true, studyId, directPublish: true },
         { headers: CORS_HEADERS }
       )
     }
@@ -659,7 +647,7 @@ export async function POST(request) {
     const admins = await getApprovalAdmins()
     if (!admins.length) {
       return NextResponse.json(
-        { ok: false, error: 'No approval admins configured. Update Site Settings in Sanity.' },
+        { ok: false, error: 'No approval admins configured. Add one at /admin/people.' },
         { status: 400, headers: CORS_HEADERS }
       )
     }
@@ -798,7 +786,7 @@ export async function PATCH(request) {
     const admins = await getApprovalAdmins()
     if (!admins.length) {
       return NextResponse.json(
-        { ok: false, error: 'No approval admins configured. Update Site Settings in Sanity.' },
+        { ok: false, error: 'No approval admins configured. Add one at /admin/people.' },
         { status: 400, headers: CORS_HEADERS }
       )
     }

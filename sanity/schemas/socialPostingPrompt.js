@@ -1,4 +1,4 @@
-// Singleton at fixed _id "socialPostingPrompt". Edited only at /admin/social, so it is
+// Singleton at fixed _id "socialPostingPrompt.main". Edited only at /admin/social, so it is
 // separate from siteSettings: a portal save must never collide with an unrelated Studio
 // draft of siteSettings. Every field is read-only in Studio for that same reason.
 const socialPostingPrompt = {

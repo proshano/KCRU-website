@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { sanityFetch, queries, writeClient } from '@/lib/sanity'
+import { fetchContactRouting } from '@/lib/contactRouting'
 import { sendEmail } from '@/lib/email'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { getClientIp } from '@/lib/httpUtils'
@@ -173,7 +174,7 @@ export async function POST(request) {
   }
 
   const [routingRaw, settingsRaw] = await Promise.all([
-    sanityFetch(queries.contactRouting),
+    fetchContactRouting(),
     sanityFetch(queries.publicSiteSettings)
   ])
 

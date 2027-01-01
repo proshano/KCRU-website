@@ -58,7 +58,7 @@ Settings live at `siteSettings.researchDigest`.
 - `sendEmpty`: defaults to `false`.
 - The dispatch route always requires an `approved` issue; automated selection grants that approval without staff action.
 - `pilotMode`: defaults to `false`.
-- `pilotRecipients`: used only when pilot mode is explicitly enabled.
+- The pilot recipients, used only when pilot mode is explicitly enabled, are in the private `staffSettings.digestPilotRecipients`.
 - `llmProvider`, `llmModel`, and `llmApiKey`: optional digest-specific overrides.
 
 Missing `researchDigest` settings use these safe automation defaults.
@@ -116,7 +116,7 @@ The send workflow records the HTTP status and response body in its job summary. 
 - **Email preview** — the real subject and body for a date, rendered through `fetchResearchDigestIssueBundle` and `buildResearchDigestEmail`, the same functions the dispatch route uses. A placeholder recipient is substituted so no real manage token is ever rendered.
 - **Subscribers** — everyone opted into `research_digest`, including unsubscribed and suppressed rows, so drop-off is visible. `deliverable` uses the same predicate the send path uses.
 - **Paper review** — the manual approve/reject cards, still needed when `automaticSelection` is off.
-- **Settings** — writes `siteSettings.researchDigest`. Every bound the selector depends on is clamped server-side in `buildDigestSettingsPatch`, so the 3-paper ceiling and 30-day carryover cap hold regardless of what is submitted. Keys absent from a request keep their stored value, which is what keeps the Studio-managed `journalGroups` and `opportunitySources` from being dropped. Pilot recipients are written from the submitted list only: running them through `normalizeResearchDigestSettings` would fold `RESEARCH_DIGEST_PILOT_EMAILS` into the stored document and make an env-only recipient permanent.
+- **Settings** — writes `siteSettings.researchDigest`, and the pilot recipients to the private staff settings. Every bound the selector depends on is clamped server-side in `buildDigestSettingsPatch`, so the 3-paper ceiling and 30-day carryover cap hold regardless of what is submitted. Keys absent from a request keep their stored value, which is what keeps the Studio-managed `journalGroups` and `opportunitySources` from being dropped. Pilot recipients are written from the submitted list only: running them through `normalizeResearchDigestSettings` would fold `RESEARCH_DIGEST_PILOT_EMAILS` into the stored document and make an env-only recipient permanent.
 
 The console can also trigger an import, re-run selection, and force a resend. Force intentionally bypasses the already-sent check and can deliver an issue twice, so it sits behind an explicit confirmation.
 

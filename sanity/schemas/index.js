@@ -1,6 +1,7 @@
 import researcher from './researcher'
 import newsPost from './newsPost'
 import siteSettings from './siteSettings'
+import staffSettings from './staffSettings'
 import capabilities from './capabilities'
 import trialSummary from './trialSummary'
 import therapeuticArea from './therapeuticArea'
@@ -34,6 +35,7 @@ import adminCredential from './adminCredential'
 export const schemaTypes = [
   // Singletons (one instance)
   siteSettings,
+  staffSettings,
   capabilities,
   referralInfo,
   pubmedCache,

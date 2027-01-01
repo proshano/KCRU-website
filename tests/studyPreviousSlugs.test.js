@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { evaluate, parse } from 'groq-js'
+import { saveStudyContacts, splitTeamContacts } from '../lib/studyContacts.js'
 import { previousSlugsAfterMove } from '../lib/studyPagePaths.js'
 import nextConfig from '../next.config.js'
 
@@ -26,15 +27,18 @@ async function ask(query, params, dataset) {
 
 // The function as written, without the module's `@/` imports, which plain Node cannot resolve.
 const applyStudyPatch = new Function(
-  'previousSlugsAfterMove',
+  'previousSlugsAfterMove', 'saveStudyContacts', 'splitTeamContacts',
   `return ${source('lib/studyApprovals.js').match(/export (async function applyStudyPatch\([\s\S]*?\n}\n)/)[1]}`
-)(previousSlugsAfterMove)
+)(previousSlugsAfterMove, saveStudyContacts, splitTeamContacts)
 
 // Saves a study over a made-up dataset. Returns what each document was set to, and the slugs whose
 // pages get refreshed.
-async function save(dataset, studyId, fields) {
+async function save(dataset, studyId, { siteTeams = [], ...values }) {
+  const fields = { siteTeams, ...values }
   const written = {}
   const transaction = {
+    createOrReplace: ({ _id, ...doc }) => ((written[_id] = doc), transaction),
+    delete: () => transaction,
     patch(id, build) {
       const patch = { set: (values) => ((written[id] = values), patch), unset: () => patch }
       build(patch)
@@ -61,7 +65,7 @@ test('a save with a new slug keeps the published one, in the Studio draft too', 
   const dataset = [study('one', 'now', ['first']), study('drafts.one', 'unpublished', ['first']), study('two', 'two')]
   const { written, refreshed } = await save(dataset, 'one', { title: 'One', ...slugField('next') })
 
-  const values = { title: 'One', ...slugField('next'), previousSlugs: ['first', 'now'] }
+  const values = { title: 'One', ...slugField('next'), siteTeams: [], previousSlugs: ['first', 'now'] }
   assert.deepEqual(written, { one: values, 'drafts.one': values })
   assert.deepEqual([...new Set(refreshed)].sort(), ['first', 'now', 'unpublished'])
 })
@@ -69,11 +73,24 @@ test('a save with a new slug keeps the published one, in the Studio draft too', 
 test('a save that does not move the page leaves the list alone', async () => {
   const published = [study('one', 'now', ['first'])]
   for (const fields of [slugField('now'), { title: 'No slug sent' }]) {
-    assert.deepEqual((await save(published, 'one', fields)).written, { one: fields })
+    assert.deepEqual((await save(published, 'one', fields)).written, { one: { ...fields, siteTeams: [] } })
   }
   // A study that was never published has no old address.
   const { written } = await save([study('drafts.one', 'unpublished')], 'drafts.one', slugField('next'))
-  assert.deepEqual(written, { 'drafts.one': slugField('next') })
+  assert.deepEqual(written, { 'drafts.one': { ...slugField('next'), siteTeams: [] } })
+})
+
+test('a save takes the contacts that are not shown out of the study and its Studio draft', async () => {
+  const shown = { _key: 'uh', contact: { email: 'shown@example.org', displayPublicly: true } }
+  const siteTeams = [shown, { _key: 'vh', contact: { email: 'hidden@example.org', displayPublicly: false } }]
+  const { written } = await save([study('one', 'now'), study('drafts.one', 'now')], 'drafts.one', { siteTeams })
+
+  const inStudy = { siteTeams: [shown, { _key: 'vh' }] }
+  assert.deepEqual(JSON.parse(JSON.stringify(written)), {
+    'studyContacts.one': { _type: 'studyContacts', teams: [{ _key: 'vh', email: 'hidden@example.org' }] },
+    one: inStudy,
+    'drafts.one': inStudy,
+  })
 })
 
 test('a study is found at the slug it has and at the ones it had', async () => {
@@ -81,6 +98,9 @@ test('a study is found at the slug it has and at the ones it had', async () => {
     study('copy', 'copy-now', ['shared'], '2026-03-01'),
     study('moved', 'moved-now', ['shared', 'given-up'], '2026-01-01'),
     study('holder', 'given-up', undefined, '2026-02-01'),
+    // Referrals read this with the token, which also returns Studio drafts and release copies.
+    study('drafts.holder', 'given-up', undefined, '2025-01-01'),
+    study('versions.release.moved', 'moved-now', ['shared'], '2025-01-01'),
   ]
   for (const name of ['trialBySlug', 'trialCoordinator']) {
     const find = async (slug) => (await ask(queries[name], { slug }, dataset))?._id ?? null

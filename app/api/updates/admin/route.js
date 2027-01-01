@@ -5,6 +5,7 @@ import { getScopedAdminSession } from '@/lib/adminSessions'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 import { getZonedParts } from '@/lib/cronUtils'
+import { UPDATE_EMAIL_TESTING, patchStaffSettings } from '@/lib/staffSettings'
 import { normalizeTestEmailList, normalizeUpdateEmailTesting } from '@/lib/updateEmailTesting'
 import { PUBLISHED_SUBSCRIBER_FILTER } from '@/lib/updateSubscriberStatus'
 
@@ -119,10 +120,7 @@ export async function GET(request) {
             maxStudies,
             sendEmpty
           },
-          updateEmailTesting{
-            enabled,
-            recipients
-          }
+          ${UPDATE_EMAIL_TESTING}
         }`
       ),
       fetcher(queries.therapeuticAreasMinimal),
@@ -199,18 +197,20 @@ export async function PATCH(request) {
     if (testUpdates.enabled !== undefined) {
       patch['updateEmailTesting.enabled'] = testUpdates.enabled
     }
-    if (testUpdates.recipients !== undefined) {
-      patch['updateEmailTesting.recipients'] = testUpdates.recipients
-    }
 
-    if (!Object.keys(patch).length) {
+    if (!Object.keys(patch).length && testUpdates.recipients === undefined) {
       return NextResponse.json(
         { ok: false, error: 'No settings provided.' },
         { status: 400, headers: CORS_HEADERS }
       )
     }
 
-    await writeClient.patch(settingsDoc._id).set(patch).commit({ returnDocuments: false })
+    const transaction = writeClient.transaction()
+    if (Object.keys(patch).length) transaction.patch(settingsDoc._id, (settings) => settings.set(patch))
+    if (testUpdates.recipients !== undefined) {
+      await patchStaffSettings(writeClient, transaction, { testRecipients: testUpdates.recipients })
+    }
+    await transaction.commit({ returnDocuments: false })
 
     const refreshed = await writeClient.fetch(
       `*[_type == "siteSettings"][0]{
@@ -223,10 +223,7 @@ export async function PATCH(request) {
           maxStudies,
           sendEmpty
         },
-        updateEmailTesting{
-          enabled,
-          recipients
-        }
+        ${UPDATE_EMAIL_TESTING}
       }`
     )
 

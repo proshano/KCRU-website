@@ -43,6 +43,11 @@ function describeConfig() {
   }
 }
 
+// Anyone can read Site Settings, so who made a change is kept in the log instead.
+function logChange(session, change) {
+  console.info('[classification-eval] setting changed', JSON.stringify({ by: session.email, ...change }))
+}
+
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS })
 }
@@ -107,8 +112,9 @@ export async function POST(request) {
       }
       const production = await patchPublicationClassificationSettings(writeClient, {
         thresholds,
-        thresholdsSource: `${sanitizeString(body?.source) || 'classification evaluation'} by ${session.email}`,
+        thresholdsSource: sanitizeString(body?.source) || 'classification evaluation',
       })
+      logChange(session, { thresholds: production.thresholds })
       return NextResponse.json({ ok: true, production }, { headers: CORS_HEADERS })
     }
 
@@ -123,10 +129,8 @@ export async function POST(request) {
           { status: 400, headers: CORS_HEADERS }
         )
       }
-      const production = await patchPublicationClassificationSettings(writeClient, {
-        backend,
-        backendUpdatedBy: session.email,
-      })
+      const production = await patchPublicationClassificationSettings(writeClient, { backend })
+      logChange(session, { backend })
       return NextResponse.json({ ok: true, production }, { headers: CORS_HEADERS })
     }
 

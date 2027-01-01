@@ -627,8 +627,7 @@ export default function ClassificationEvalClient() {
               </p>
               {production.backendUpdatedAt ? (
                 <p>
-                  Classifier set to {production.backend === 'jev' ? 'Jev' : 'the chat model'} {formatDateTime(production.backendUpdatedAt)}
-                  {production.backendUpdatedBy ? ` by ${production.backendUpdatedBy}` : ''}.
+                  Classifier set to {production.backend === 'jev' ? 'Jev' : 'the chat model'} {formatDateTime(production.backendUpdatedAt)}.
                 </p>
               ) : null}
             </div>

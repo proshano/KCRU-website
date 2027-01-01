@@ -88,10 +88,13 @@ test('the read model marks what the signed-in admin can edit and resolves sign-i
       settings: {
         _id: 'siteSettings',
         coordinatorDomain: 'lhsc.on.ca',
+        testMode: true,
+        pilotMode: false,
+      },
+      staff: {
         approvalAdmins: ['Admin@LHSC.on.ca', 'admin@lhsc.on.ca', ''],
         updateAdmins: ['news@lhsc.on.ca'],
-        testing: { enabled: true, recipients: ['t@lhsc.on.ca'] },
-        digestPilot: { pilotMode: false, pilotRecipients: [] },
+        testRecipients: ['t@lhsc.on.ca'],
       },
       routing: {
         _id: 'contactRouting',
@@ -109,8 +112,8 @@ test('the read model marks what the signed-in admin can edit and resolves sign-i
   assert.deepEqual(view.signInDomains, ['lhsc.on.ca', 'sjhc.london.on.ca'])
   assert.deepEqual(view.contactRouting.options, [{ key: 'referral', label: 'Referral', email: 'ref@lhsc.on.ca' }])
   assert.equal(view.contactRouting.canEdit, false)
-  assert.equal(view.testing.enabled, true)
-  assert.equal(view.digestPilot.serverRecipientCount, 1)
+  assert.deepEqual(view.testing, { enabled: true, recipients: ['t@lhsc.on.ca'] })
+  assert.deepEqual(view.digestPilot, { enabled: false, recipients: [], serverRecipientCount: 1 })
 })
 
 // A fake Sanity client: `docs` maps document type to { published, draft }.
@@ -133,17 +136,9 @@ function createClient(docs, { mutateError } = {}) {
 }
 
 const settingsDocs = () => ({
-  siteSettings: {
-    published: {
-      _id: 'siteSettings',
-      _rev: 'rev-published',
-      studyApprovals: { coordinatorDomain: 'lhsc.on.ca', admins: ['me@lhsc.on.ca', 'old@lhsc.on.ca'], coordinatorEmails: [] },
-    },
-    draft: {
-      _id: 'drafts.siteSettings',
-      _rev: 'rev-draft',
-      studyApprovals: { coordinatorDomain: 'lhsc.on.ca, example.org', admins: ['me@lhsc.on.ca', 'old@lhsc.on.ca'] },
-    },
+  staffSettings: {
+    published: { _id: 'staffSettings.main', _rev: 'rev-published', approvalAdmins: ['me@lhsc.on.ca', 'old@lhsc.on.ca'] },
+    draft: { _id: 'drafts.staffSettings.main', _rev: 'rev-draft', approvalAdmins: ['me@lhsc.on.ca', 'old@lhsc.on.ca'] },
   },
 })
 
@@ -200,28 +195,17 @@ test('writes the published document and the Studio draft, each guarded by its ow
   assert.equal(result.draftUpdated, true)
   assert.deepEqual(result.change, { added: ['new@lhsc.on.ca'], removed: ['old@lhsc.on.ca'] })
   const [{ mutations }] = client.calls.mutate
+  // Only the list is set, so a draft keeps its other unpublished edits.
+  const set = { approvalAdmins: ['me@lhsc.on.ca', 'new@lhsc.on.ca'] }
   assert.deepEqual(mutations, [
-    {
-      patch: {
-        id: 'siteSettings',
-        ifRevisionID: 'rev-published',
-        set: { studyApprovals: { coordinatorDomain: 'lhsc.on.ca', admins: ['me@lhsc.on.ca', 'new@lhsc.on.ca'], coordinatorEmails: [] } },
-      },
-    },
-    {
-      patch: {
-        id: 'drafts.siteSettings',
-        ifRevisionID: 'rev-draft',
-        // The draft keeps its own unpublished sibling edits.
-        set: { studyApprovals: { coordinatorDomain: 'lhsc.on.ca, example.org', admins: ['me@lhsc.on.ca', 'new@lhsc.on.ca'] } },
-      },
-    },
+    { patch: { id: 'staffSettings.main', ifRevisionID: 'rev-published', set } },
+    { patch: { id: 'drafts.staffSettings.main', ifRevisionID: 'rev-draft', set } },
   ])
 })
 
-test('creates a missing parent object and skips the draft when there is none', async () => {
+test('fills an empty list and skips the draft when there is none', async () => {
   const client = createClient({
-    siteSettings: { published: { _id: 'siteSettings', _rev: 'r1' } },
+    staffSettings: { published: { _id: 'staffSettings.main', _rev: 'r1' } },
   })
   await updatePeopleField(client, {
     key: 'socialApprovers',
@@ -231,7 +215,7 @@ test('creates a missing parent object and skips the draft when there is none', a
     editorEmail: 'me@lhsc.on.ca',
   })
   assert.deepEqual(client.calls.mutate[0].mutations, [
-    { patch: { id: 'siteSettings', ifRevisionID: 'r1', set: { socialPosting: { approverEmails: ['social@lhsc.on.ca'] } } } },
+    { patch: { id: 'staffSettings.main', ifRevisionID: 'r1', set: { socialApprovers: ['social@lhsc.on.ca'] } } },
   ])
 })
 
@@ -265,7 +249,7 @@ test('turns a revision mismatch at write time into a conflict', async () => {
 
 test('clears a single address when it is left blank', async () => {
   const client = createClient({
-    siteSettings: { published: { _id: 'siteSettings', _rev: 'r1', replyToEmail: 'Replies@lhsc.on.ca' } },
+    staffSettings: { published: { _id: 'staffSettings.main', _rev: 'r1', replyToEmail: 'Replies@lhsc.on.ca' } },
   })
   await updatePeopleField(client, {
     key: 'replyToEmail',
@@ -275,7 +259,21 @@ test('clears a single address when it is left blank', async () => {
     editorEmail: 'me@lhsc.on.ca',
   })
   assert.deepEqual(client.calls.mutate[0].mutations, [
-    { patch: { id: 'siteSettings', ifRevisionID: 'r1', unset: ['replyToEmail'] } },
+    { patch: { id: 'staffSettings.main', ifRevisionID: 'r1', unset: ['replyToEmail'] } },
+  ])
+})
+
+test('the general contact email, which the website shows, stays in Site Settings', async () => {
+  const client = createClient({ siteSettings: { published: { _id: 'siteSettings', _rev: 'r1' } } })
+  await updatePeopleField(client, {
+    key: 'contactEmail',
+    value: 'unit@lhsc.on.ca',
+    previous: '',
+    access: APPROVALS,
+    editorEmail: 'me@lhsc.on.ca',
+  })
+  assert.deepEqual(client.calls.mutate[0].mutations, [
+    { patch: { id: 'siteSettings', ifRevisionID: 'r1', set: { contactEmail: 'unit@lhsc.on.ca' } } },
   ])
 })
 
