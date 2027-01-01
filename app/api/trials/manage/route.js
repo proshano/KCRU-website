@@ -518,7 +518,7 @@ async function getStudyDocsForRemoval(id) {
   const draftId = baseId ? `drafts.${baseId}` : ''
   const ids = Array.from(new Set([resolvedId, baseId, draftId].filter(Boolean)))
   const docs = await writeClient.fetch(
-    `*[_type == "trialSummary" && _id in $ids]{ _id, title, "slug": slug.current }`,
+    `*[_type == "trialSummary" && _id in $ids]{ _id, title, "slug": slug.current, previousSlugs }`,
     { ids }
   )
   return Array.isArray(docs) ? docs : []
@@ -888,7 +888,7 @@ export async function DELETE(request) {
 
     const publishedDoc = docs.find((doc) => !doc._id.startsWith('drafts.')) || docs[0]
     const result = await removeStudyDocs({ docs, removedByEmail: session?.email })
-    revalidateStudyPages(...docs.map((doc) => doc.slug))
+    revalidateStudyPages(...docs.flatMap((doc) => [doc.slug, ...(doc.previousSlugs || [])]))
 
     return NextResponse.json(
       {

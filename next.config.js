@@ -26,6 +26,19 @@ const nextConfig = {
       headers: [{ key: 'X-Robots-Tag', value: 'noindex' }]
     }))
   },
+  async redirects() {
+    // When a study's old address is not cached yet, Next.js sends the redirect's `location` header
+    // twice (https://github.com/vercel/next.js/issues/82117). Some hosts join the two, and the
+    // visitor is sent to "/trials/new-address, /trials/new-address". Remove this rule when the bug
+    // is fixed.
+    return [
+      {
+        source: '/trials/:slug([a-z0-9-]+),:repeated(.*)',
+        destination: '/trials/:slug',
+        permanent: true
+      }
+    ]
+  },
   async rewrites() {
     return [
       {
