@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const manager = readFileSync(new URL('../app/trials/manage/StudyManagerClient.js', import.meta.url), 'utf8')
+const approvalList = readFileSync(new URL('../app/trials/approvals/ApprovalClient.js', import.meta.url), 'utf8')
 const approvalEditor = readFileSync(new URL('../app/trials/approvals/edit/ApprovalEditClient.js', import.meta.url), 'utf8')
 
 test('the Study Manager keeps its confirmation when the list reloads after a save', () => {
@@ -10,6 +11,12 @@ test('the Study Manager keeps its confirmation when the list reloads after a sav
   // set just before it, so the confirmation never reaches the page.
   const save = manager.match(/async function handleSave\([\s\S]*?\n  \}\n/)[0]
   assert.match(save, /setSuccess\([\s\S]*await loadData\(\{ keepMessages: true \}\)/)
+})
+
+test('the approvals page says when an approved study still has to be published, and keeps saying it', () => {
+  const decide = approvalList.match(/async function handleDecision\([\s\S]*?\n  \}\n/)[0]
+  assert.match(decide, /data\?\.unpublished\s+\? ' The study is not on the website yet\. Publish it in Sanity Studio/)
+  assert.match(decide, /setSuccess\(`[^`]*\${unpublishedNote}`\)[\s\S]*loadSubmissions\(token, \{ keepMessages: true \}\)/)
 })
 
 test('the button at the end of each form has the outcome of a save beside it', () => {

@@ -10,10 +10,10 @@ import {
   buildPatchFields,
   buildUnsetFields,
 } from '@/lib/studySubmissions'
-import { applyStudyPatch, createStudy } from '@/lib/studyApprovals'
+import { applyStudyPatch, createStudy, resolveStudyId } from '@/lib/studyApprovals'
 import { studyContactsId } from '@/lib/studyContacts'
 import { privateRecordId } from '@/lib/privateRecords'
-import { onePerStudy, publishedOnly, publishedStudyId } from '@/lib/studyRecords'
+import { onePerStudy, publishedOnly, publishedStudyId, studyRecordIds, studyReference } from '@/lib/studyRecords'
 import { revalidateStudyPages } from '@/lib/studyRevalidation'
 import {
   formatTeamError,
@@ -43,7 +43,8 @@ const DEV_PREVIEW_MODE = process.env.NODE_ENV !== 'production'
 const STUDY_LIST_QUERY = `
   *[_type == "trialSummary" && !(_id in path("versions.**"))] | order(status asc, title asc) {
     ${STUDY_STAFF_PROJECTION},
-    "pendingSubmission": *[_type == "studySubmission" && status == "pending" && studyRef._ref == ^._id]
+    "pendingSubmission": *[_type == "studySubmission" && status == "pending"
+      && string::split(studyRef._ref, "drafts.")[-1] == string::split(^._id, "drafts.")[-1]]
       | order(submittedAt desc)[0]{ _id, submittedAt, "submittedByEmail": submittedBy.email, payload }
   }
 `
@@ -321,8 +322,8 @@ async function supersedePendingSubmissions({ studyId, submissionId = '', reviewe
     return { count: 0, promise: Promise.resolve() }
   }
   const pending = await freshFetch(
-    `*[_type == "studySubmission" && status == "pending" && studyRef._ref == $studyId && _id != $submissionId] { _id }`,
-    { studyId: baseId, submissionId: submissionId || '' }
+    `*[_type == "studySubmission" && status == "pending" && studyRef._ref in $studyIds && _id != $submissionId] { _id }`,
+    { studyIds: studyRecordIds(baseId), submissionId: submissionId || '' }
   )
   if (!Array.isArray(pending) || !pending.length) {
     return { count: 0, promise: Promise.resolve() }
@@ -341,9 +342,9 @@ async function latestPendingSubmission(studyId) {
   const baseId = sanitizeString(studyId).replace(/^drafts\./, '')
   if (!baseId) return null
   const pending = await freshFetch(
-    `*[_type == "studySubmission" && status == "pending" && studyRef._ref == $studyId]
+    `*[_type == "studySubmission" && status == "pending" && studyRef._ref in $studyIds]
       | order(submittedAt desc)[0]{ _id, submittedAt, "submittedByEmail": submittedBy.email }`,
-    { studyId: baseId }
+    { studyIds: studyRecordIds(baseId) }
   )
   return pending?._id ? pending : null
 }
@@ -380,28 +381,6 @@ async function findDuplicateNctId({ nctId, excludeId }) {
     { nctId, excludeId: publishedStudyId(excludeId) }
   )
   return duplicate || null
-}
-
-async function resolveTrialId(id) {
-  const cleaned = sanitizeString(id)
-  if (!cleaned) return ''
-  const baseId = cleaned.replace(/^drafts\./, '')
-  const draftId = baseId ? `drafts.${baseId}` : ''
-  const ids = Array.from(
-    new Set([cleaned, baseId, draftId].filter(Boolean))
-  )
-  const matches = await writeClient.fetch(
-    `*[_type == "trialSummary" && _id in $ids]{ _id }`,
-    { ids }
-  )
-  if (!Array.isArray(matches) || !matches.length) return ''
-  if (baseId && matches.some((doc) => doc?._id === baseId)) {
-    return baseId
-  }
-  if (draftId && matches.some((doc) => doc?._id === draftId)) {
-    return draftId
-  }
-  return matches[0]?._id || ''
 }
 
 async function notifyAdmins({
@@ -498,7 +477,7 @@ async function parseJsonBody(request) {
 }
 
 async function getStudyDocsForRemoval(id) {
-  const resolvedId = await resolveTrialId(id)
+  const resolvedId = await resolveStudyId({ writeClient, id })
   if (!resolvedId) return []
 
   const baseId = resolvedId.replace(/^drafts\./, '')
@@ -518,7 +497,7 @@ async function removeStudyDocs({ docs, removedByEmail }) {
       "submissions": *[_type == "studySubmission" && studyRef._ref in $ids]{ _id, status, studyRef },
       "referrals": *[_type == "studyReferral" && study._ref in $ids]{ _id, study }
     }`,
-    { ids: studyIds }
+    { ids: studyRecordIds(studyIds[0]) }
   )
   const removedAt = new Date().toISOString()
   let transaction = writeClient.transaction()
@@ -734,7 +713,7 @@ export async function PATCH(request) {
 
     const bypassApprovals = await canBypassApprovals(session)
     if (bypassApprovals) {
-      const resolvedId = await resolveTrialId(id)
+      const resolvedId = await resolveStudyId({ writeClient, id })
       if (!resolvedId) {
         return NextResponse.json(
           { ok: false, error: 'Study not found. Refresh the list and try again.' },
@@ -792,9 +771,13 @@ export async function PATCH(request) {
     }
 
     const currentStudy = await fetchCurrentStudy(id)
-    const changes = currentStudy
-      ? summarizeStudyChanges(normalizeStudyPayload(currentStudy), payload, { sites: meta.sites })
-      : []
+    if (!currentStudy) {
+      return NextResponse.json(
+        { ok: false, error: 'Study not found. Refresh the list and try again.' },
+        { status: 404, headers: CORS_HEADERS }
+      )
+    }
+    const changes = summarizeStudyChanges(normalizeStudyPayload(currentStudy), payload, { sites: meta.sites })
 
     const submittedAt = new Date().toISOString()
     const submittedBy = {
@@ -809,7 +792,7 @@ export async function PATCH(request) {
       action: 'update',
       status: 'pending',
       submittedAt,
-      studyRef: { _type: 'reference', _ref: currentStudy?._id || id },
+      studyRef: studyReference(currentStudy._id),
       submittedBy,
       payload,
     })

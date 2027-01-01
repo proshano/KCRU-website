@@ -139,11 +139,14 @@ export default function ApprovalClient() {
     setAdminEmail('')
   }, [])
 
-  const loadSubmissions = useCallback(async (activeToken = token) => {
+  // Clears old messages first, unless the caller has just set one that must outlast the reload.
+  const loadSubmissions = useCallback(async (activeToken = token, { keepMessages = false } = {}) => {
     if (!activeToken && !hasSessionAccess) return
     setLoading(true)
-    setError('')
-    setSuccess('')
+    if (!keepMessages) {
+      setError('')
+      setSuccess('')
+    }
     try {
       const res = await fetch('/api/trials/approvals', {
         headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
@@ -201,13 +204,16 @@ export default function ApprovalClient() {
             data.reinstated.submittedAt
           )} is pending again.`
         : ''
-      setSuccess(`Submission ${decision === 'approve' ? 'approved' : 'rejected'}.${reinstatedNote}`)
+      const unpublishedNote = data?.unpublished
+        ? ' The study is not on the website yet. Publish it in Sanity Studio to make it public.'
+        : ''
+      setSuccess(`Submission ${decision === 'approve' ? 'approved' : 'rejected'}.${reinstatedNote}${unpublishedNote}`)
       const nextStatus = decision === 'approve' ? 'approved' : 'rejected'
       setSubmissions((prev) =>
         prev.map((item) => (item._id === submissionId ? { ...item, status: nextStatus } : item))
       )
       setTimeout(() => {
-        loadSubmissions(token)
+        loadSubmissions(token, { keepMessages: true })
       }, 800)
     } catch (err) {
       setError(err.message || 'Failed to review submission.')

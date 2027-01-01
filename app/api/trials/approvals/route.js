@@ -5,6 +5,7 @@ import { sanitizeString } from '@/lib/studySubmissions'
 import { getScopedAdminSession } from '@/lib/adminSessions'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
 import { handleRejectedSubmission, reviewSubmission } from '@/lib/studyApprovals'
+import { SUBMITTED_STUDY, publishedStudyId } from '@/lib/studyRecords'
 import { revalidateStudyPages } from '@/lib/studyRevalidation'
 import { buildCorsHeaders, extractBearerToken } from '@/lib/httpUtils'
 
@@ -49,7 +50,7 @@ export async function GET(request) {
           payload,
           "studyId": studyRef._ref,
           "supersedesCount": count(*[_type == "studySubmission" && supersededBy._ref == ^._id]),
-          "study": studyRef->{ ${STUDY_STAFF_PROJECTION} }
+          "study": ${SUBMITTED_STUDY} { ${STUDY_STAFF_PROJECTION} }
         }
       `),
       freshFetch(`
@@ -74,8 +75,9 @@ export async function GET(request) {
     const latestSubmissions = []
     for (const submission of submissionsRaw || []) {
       if (submission.action === 'update' && submission.studyId) {
-        if (seenStudyIds.has(submission.studyId)) continue
-        seenStudyIds.add(submission.studyId)
+        const studyId = publishedStudyId(submission.studyId)
+        if (seenStudyIds.has(studyId)) continue
+        seenStudyIds.add(studyId)
       }
       latestSubmissions.push(submission)
     }
@@ -158,7 +160,10 @@ export async function PATCH(request) {
       revalidateStudyPages(...result.slugs)
     }
 
-    return NextResponse.json({ ok: true, reinstated: result.reinstated || null }, { headers: CORS_HEADERS })
+    return NextResponse.json(
+      { ok: true, reinstated: result.reinstated || null, unpublished: Boolean(result.unpublished) },
+      { headers: CORS_HEADERS }
+    )
   } catch (error) {
     console.error('[approvals] PATCH failed', error)
     return NextResponse.json(

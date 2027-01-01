@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { evaluate, parse } from 'groq-js'
-import { onePerStudy, publishedOnly, publishedStudyId } from '../lib/studyRecords.js'
+import { onePerStudy, publishedOnly, publishedStudyId, studyReference } from '../lib/studyRecords.js'
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -57,17 +57,21 @@ test('a study is not a duplicate of its own Studio draft', async () => {
   assert.match(check, /publishedStudyId\(trial\?\._id\) !== excluded/)
 })
 
-test('a submitted change is compared with the published study and refers to it', async () => {
+test('a submitted change is compared with the published study, and with the draft when there is none', async () => {
   // A form can hold the id of a draft: one autosaved while both copies were listed, or a study
-  // published since. Approving a submission that refers to the draft fails.
+  // published since.
   const lookup = route.match(/function fetchCurrentStudy\([\s\S]*?\n}\n/)[0]
-  for (const id of ['alpha', 'foxtrot']) {
+  for (const [id, current] of [['alpha', 'alpha'], ['foxtrot', 'foxtrot'], ['bravo', 'drafts.bravo']]) {
     const records = await run(lookup.match(/`([^`]+)`/)[1], { ids: [id, `drafts.${id}`] })
-    assert.deepEqual(onePerStudy(records).map((record) => record._id), [id])
+    assert.deepEqual(onePerStudy(records).map((record) => record._id), [current])
   }
 
   assert.match(lookup, /return onePerStudy\(records \|\| \[\]\)\[0\] \|\| null/)
-  assert.match(route, /studyRef: { _type: 'reference', _ref: currentStudy\?\._id \|\| id }/)
+})
+
+test('a submission refers to the published id of its study, weakly while only the draft exists', () => {
+  assert.deepEqual(studyReference('alpha'), { _type: 'reference', _ref: 'alpha' })
+  assert.deepEqual(studyReference('drafts.bravo'), { _type: 'reference', _ref: 'bravo', _weak: true })
 })
 
 test('the study forms offer published investigators, sites, and areas only, each once', () => {

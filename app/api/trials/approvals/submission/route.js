@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { STUDY_STAFF_PROJECTION, sanityFetch, writeClient } from '@/lib/sanity'
 import { fetchSites, resolveSiteIds } from '@/lib/sites'
-import { publishedOnly } from '@/lib/studyRecords'
+import { SUBMITTED_STUDY, publishedOnly } from '@/lib/studyRecords'
 import { normalizeStudyPayload, sanitizeString } from '@/lib/studySubmissions'
 import { formatTeamError, recruitingSites, validateSiteTeams } from '@/lib/studyTeams'
 import { getScopedAdminSession } from '@/lib/adminSessions'
@@ -56,7 +56,7 @@ export async function GET(request) {
           submittedAt,
           submittedBy,
           payload,
-          "study": studyRef->{ ${STUDY_STAFF_PROJECTION} }
+          "study": ${SUBMITTED_STUDY} { ${STUDY_STAFF_PROJECTION} }
         }`,
         { id: submissionId }
       ),

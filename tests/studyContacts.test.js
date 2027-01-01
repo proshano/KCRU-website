@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { evaluate, parse } from 'groq-js'
 
+import { SUBMITTED_STUDY } from '../lib/studyRecords.js'
 import { resolveStudyTeams } from '../lib/studyTeams.js'
 
 process.env.NEXT_PUBLIC_SANITY_PROJECT_ID ||= 'test-project'
@@ -36,7 +37,7 @@ test('staff reads find the contacts that are not shown, also for a Studio draft 
       two: ['left@example.org'],
     }
   )
-  const [submission] = await ask(`*[_type == "studySubmission"]{ "study": studyRef->{ ${STUDY_TEAMS_STAFF_PROJECTION} } }`)
+  const [submission] = await ask(`*[_type == "studySubmission"]{ "study": ${SUBMITTED_STUDY} { ${STUDY_TEAMS_STAFF_PROJECTION} } }`)
   assert.deepEqual(emails(submission.study.siteTeams), ['shown@example.org', 'hidden@example.org'])
 
   const teams = resolveStudyTeams(await ask(queries.trialCoordinator, { slug: 'one' }))
