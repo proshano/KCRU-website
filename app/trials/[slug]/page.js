@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { liveClient, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
-import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
+import { buildOpenGraph, buildTwitterMetadata, descriptionText, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import JsonLd from '@/app/components/JsonLd'
 import {
   listTeamInvestigators,
@@ -50,8 +50,7 @@ export async function generateMetadata({ params }) {
   const siteTitle = resolveSiteTitle(settings)
   const title = trial.title
   const description = normalizeDescription(
-    trial.seo?.description ||
-    trial.laySummary ||
+    descriptionText(trial.seo, trial.laySummary) ||
     `Learn about the ${trial.title} study from ${siteTitle}.`
   )
   const canonical = `/trials/${trial.slug?.current || slug}`
@@ -131,7 +130,7 @@ export default async function TrialDetailPage({ params }) {
   }
   const schemaStatus = schemaStatusMap[trial.status]
   const schemaDescription = normalizeDescription(
-    trial.seo?.description || trial.laySummary || trial.ctGovData?.briefSummary || `Learn about the ${trial.title} study.`,
+    descriptionText(trial.seo, trial.laySummary || trial.ctGovData?.briefSummary) || `Learn about the ${trial.title} study.`,
     280
   )
   const keywords = (trial.therapeuticAreas || []).map(area => area?.name).filter(Boolean)

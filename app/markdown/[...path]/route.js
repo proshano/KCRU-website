@@ -1,6 +1,6 @@
 import { sanityFetch, queries, urlFor } from '@/lib/sanity'
 import { resolveTrainingPage, trainingInquiryPath, trainingTitle } from '@/lib/trainingPage'
-import { getSiteBaseUrl, normalizeDescription, resolveSiteDescription, resolveSiteTitle } from '@/lib/seo'
+import { descriptionText, getSiteBaseUrl, normalizeDescription, resolveSiteDescription, resolveSiteTitle } from '@/lib/seo'
 import {
   listTeamInvestigators,
   publicTeamContact,
@@ -234,7 +234,7 @@ async function buildTrialsIndexMarkdown() {
   trials.forEach((trial) => {
     const slug = getSlugValue(trial.slug)
     const status = STATUS_LABELS[trial.status] || trial.status || 'Status TBD'
-    const summary = normalizeDescription(trial.seo?.description || trial.laySummary || '', 240)
+    const summary = normalizeDescription(descriptionText(trial.seo, trial.laySummary), 240)
 
     lines.push(`### ${trial.title}`)
     addKeyValue(lines, 'URL', `${baseUrl}/trials/${slug}`)
