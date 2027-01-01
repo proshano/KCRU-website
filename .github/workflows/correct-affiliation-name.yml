@@ -1,0 +1,70 @@
+name: Correct an affiliation name
+
+# Runs once, from a working branch, and is then removed. It adds the missing
+# letter to "Trillium Gift of Life Networ" in Site Settings and changes nothing
+# else. If Site Settings has an unpublished Studio draft, that is corrected too,
+# because publishing it later would bring the old spelling back.
+on:
+  push:
+    branches:
+      - claude/awesome-edison-5j3tl9
+    paths:
+      - .github/workflows/correct-affiliation-name.yml
+
+permissions: {}
+
+jobs:
+  correct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Correct the name
+        env:
+          SANITY_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_SANITY_PROJECT_ID }}
+          SANITY_DATASET: ${{ secrets.NEXT_PUBLIC_SANITY_DATASET }}
+          SANITY_API_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
+        run: |
+          cat > correct.mjs <<'SCRIPT'
+          const { SANITY_PROJECT_ID, SANITY_DATASET, SANITY_API_TOKEN } = process.env
+          const KEY = '78d7fd7f4890'
+          const WRONG = 'Trillium Gift of Life Networ'
+          const RIGHT = 'Trillium Gift of Life Network'
+
+          async function sanity(path, body) {
+            const response = await fetch(`https://${SANITY_PROJECT_ID}.api.sanity.io/v2024-01-01/data/${path}`, {
+              method: body ? 'POST' : 'GET',
+              headers: { Authorization: `Bearer ${SANITY_API_TOKEN}`, 'Content-Type': 'application/json' },
+              body: body ? JSON.stringify(body) : undefined
+            })
+            if (!response.ok) throw new Error(`Sanity answered ${response.status}`)
+            return response.json()
+          }
+
+          async function readCopies() {
+            const query = '*[_type == "siteSettings"]{ _id, _rev, "name": affiliations[_key == $key][0].name }'
+            const params = new URLSearchParams({ query, $key: JSON.stringify(KEY) })
+            return (await sanity(`query/${SANITY_DATASET}?${params}`)).result
+          }
+
+          const kind = (id) =>
+            id.startsWith('drafts.') ? 'Studio draft' : id.startsWith('versions.') ? 'release copy' : 'published'
+          const report = (when, copies) => copies.forEach(({ _id, name }) => console.log(`${when}, ${kind(_id)}: ${name}`))
+
+          const before = await readCopies()
+          report('Before', before)
+
+          const mutations = before
+            .filter(({ _id, name }) => name === WRONG && kind(_id) !== 'release copy')
+            .map(({ _id, _rev }) => ({
+              patch: { id: _id, ifRevisionID: _rev, set: { [`affiliations[_key=="${KEY}"].name`]: RIGHT } }
+            }))
+
+          if (mutations.length === 0) {
+            console.log('Nothing to correct.')
+          } else {
+            await sanity(`mutate/${SANITY_DATASET}?dryRun=true`, { mutations })
+            await sanity(`mutate/${SANITY_DATASET}`, { mutations })
+            report('After', await readCopies())
+          }
+          SCRIPT
+          node correct.mjs
