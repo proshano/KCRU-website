@@ -154,7 +154,7 @@ export async function PATCH(request) {
     }
     payload.recruitmentSiteIds = resolveSiteIds(payload.recruitmentSiteIds, recruitingSites(sites))
 
-    const submission = await sanityFetch(
+    const submission = await writeClient.fetch(
       `*[_type == "studySubmission" && _id == $id][0]{ _id, status }`,
       { id: submissionId }
     )

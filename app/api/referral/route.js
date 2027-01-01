@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/email'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { getClientIp } from '@/lib/httpUtils'
 import { sanitizeString } from '@/lib/inputUtils'
+import { privateRecordId } from '@/lib/privateRecords'
 import { verifyRecaptcha } from '@/lib/recaptcha'
 import { claimSecurityRateLimit, getRateLimitResponseDetails } from '@/lib/securityRateLimit'
 import { pickReferralTeam, resolveStudyTeams, teamInvestigatorName, teamLabel } from '@/lib/studyTeams'
@@ -65,6 +66,7 @@ async function storeReferral({ providerEmail, study, team, headers }) {
 
   const now = new Date().toISOString()
   return writeClient.create({
+    _id: privateRecordId('studyReferral'),
     _type: 'studyReferral',
     providerEmail,
     study: { _type: 'reference', _ref: study._id },

@@ -180,7 +180,7 @@ function createClient(documents = {}, { mutateError } = {}) {
     },
     async create(document) {
       calls.create.push(document)
-      const created = { ...document, _id: 'new-1', _rev: 'rev-new' }
+      const created = { ...document, _rev: 'rev-new' }
       docs.set(created._id, created)
       return created
     },
@@ -249,7 +249,7 @@ test('creates a subscriber and returns it as a list row', async () => {
     createToken: () => 'token-9',
   })
   assert.equal(client.calls.create[0].manageToken, 'token-9')
-  assert.equal(subscriber._id, 'new-1')
+  assert.match(subscriber._id, /^updateSubscriber\.[0-9a-f-]{36}$/)
   assert.equal(subscriber.status, 'active')
   assert.deepEqual(subscriber.interestAreaIds, ['area-ckd'])
   assert.equal(subscriber.addedBy, 'admin@lhsc.on.ca')
@@ -332,7 +332,7 @@ const unpublished = () => ({
 })
 const PUBLISH_FORM = { email: 'studio.only@lhsc.on.ca', role: 'nurse', correspondencePreferences: ['newsletter'], status: 'unpublished' }
 
-test('publishing a never-published record creates it under the same id and removes the draft', async () => {
+test('publishing a never-published record creates it under the private form of its id and removes the draft', async () => {
   const client = createClient(unpublished())
   const subscriber = await publishSubscriber(client, {
     id: 'drafts.sub-9',
@@ -345,7 +345,7 @@ test('publishing a never-published record creates it under the same id and remov
     createToken: () => 'unused',
   })
   const [[create, remove]] = client.calls.mutate
-  assert.equal(create.create._id, 'sub-9')
+  assert.equal(create.create._id, 'updateSubscriber.sub-9')
   assert.equal(create.create.subscriptionStatus, 'subscribed')
   assert.equal(create.create.deliveryStatus, 'active')
   // Links already sent with the Studio record's token keep working, and its history carries over.
@@ -354,7 +354,7 @@ test('publishing a never-published record creates it under the same id and remov
   assert.equal(create.create.lastNewsletterSentAt, '2026-06-01T00:00:00.000Z')
   assert.equal(create.create.addedBy, 'admin@lhsc.on.ca')
   assert.deepEqual(remove, { delete: { id: 'drafts.sub-9' } })
-  assert.equal(subscriber._id, 'sub-9')
+  assert.equal(subscriber._id, 'updateSubscriber.sub-9')
   assert.equal(subscriber.status, 'active')
 })
 

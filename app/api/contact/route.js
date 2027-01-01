@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/email'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { getClientIp } from '@/lib/httpUtils'
 import { sanitizeString } from '@/lib/inputUtils'
+import { privateRecordId } from '@/lib/privateRecords'
 import { verifyRecaptcha } from '@/lib/recaptcha'
 import { trainingContactDefaults } from '@/lib/trainingPage'
 
@@ -28,6 +29,7 @@ async function storeSubmission({ payload, option, headers }) {
 
   const now = new Date().toISOString()
   return writeClient.create({
+    _id: privateRecordId('contactSubmission'),
     _type: 'contactSubmission',
     name: payload.name,
     email: payload.email,

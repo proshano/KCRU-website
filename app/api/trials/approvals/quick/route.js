@@ -62,7 +62,7 @@ export async function GET(request) {
 
     if (decision === 'reject') {
       try {
-        await handleRejectedSubmission({ submission: result.submission, sanityFetch, writeClient })
+        await handleRejectedSubmission({ submission: result.submission, writeClient })
       } catch (error) {
         console.error('[approvals-quick] rejection email failed', error)
       }

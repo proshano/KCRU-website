@@ -80,6 +80,7 @@ test('new subscriber creation stores preferences and keeps the token out of the 
   })
 
   assert.deepEqual(result, { manageToken: 'new-token', created: true })
+  assert.match(createdDocument._id, /^updateSubscriber\.[0-9a-f-]{36}$/)
   assert.equal(createdDocument.manageToken, 'new-token')
   assert.equal(createdDocument.email, 'new@example.org')
 })
@@ -92,7 +93,7 @@ function draftAwareClient({ records, publishedIds = [] }) {
     calls,
     config: () => ({ token: 'configured' }),
     fetch: async (query, params) => {
-      if (query.includes('count(*[_id == $id]) > 0')) return publishedIds.includes(params.id)
+      if (query.includes('count(*[_id in $ids]) > 0')) return params.ids.some((id) => publishedIds.includes(id))
       return records
     },
     patch: (id) => ({
@@ -128,31 +129,36 @@ test('recovery returns the published record even when a Studio draft of it match
 })
 
 test('an address held only by an unpublished draft is signed up under that draft id and token', async () => {
-  const client = draftAwareClient({ records: [{ _id: 'drafts.studio-1', manageToken: 'studio-token' }] })
-  const result = await createOrRecoverSubscriber({
-    client,
-    subscriber: { email: 'draft@example.org', role: 'nurse' },
-    headers: headers(),
-    recaptchaData: {},
-    createToken: () => 'new-token',
-  })
-  assert.deepEqual(result, { manageToken: 'studio-token', created: true })
-  assert.equal(client.calls.create[0]._id, 'studio-1')
-  assert.equal(client.calls.create[0].subscriptionStatus, 'subscribed')
+  // A draft made before subscribers had private ids gets the private form of its id.
+  for (const draftId of ['drafts.updateSubscriber.studio-1', 'drafts.studio-1']) {
+    const client = draftAwareClient({ records: [{ _id: draftId, manageToken: 'studio-token' }] })
+    const result = await createOrRecoverSubscriber({
+      client,
+      subscriber: { email: 'draft@example.org', role: 'nurse' },
+      headers: headers(),
+      recaptchaData: {},
+      createToken: () => 'new-token',
+    })
+    assert.deepEqual(result, { manageToken: 'studio-token', created: true })
+    assert.equal(client.calls.create[0]._id, 'updateSubscriber.studio-1')
+    assert.equal(client.calls.create[0].subscriptionStatus, 'subscribed')
+  }
 })
 
 test('a draft that edits another published record never lends its id or token', async () => {
-  const client = draftAwareClient({
-    records: [{ _id: 'drafts.subscriber-2', manageToken: 'other-token' }],
-    publishedIds: ['subscriber-2'],
-  })
-  const result = await createOrRecoverSubscriber({
-    client,
-    subscriber: { email: 'renamed@example.org', role: 'nurse' },
-    headers: headers(),
-    recaptchaData: {},
-    createToken: () => 'new-token',
-  })
-  assert.deepEqual(result, { manageToken: 'new-token', created: true })
-  assert.equal('_id' in client.calls.create[0], false)
+  for (const publishedId of ['subscriber-2', 'updateSubscriber.subscriber-2']) {
+    const client = draftAwareClient({
+      records: [{ _id: 'drafts.subscriber-2', manageToken: 'other-token' }],
+      publishedIds: [publishedId],
+    })
+    const result = await createOrRecoverSubscriber({
+      client,
+      subscriber: { email: 'renamed@example.org', role: 'nurse' },
+      headers: headers(),
+      recaptchaData: {},
+      createToken: () => 'new-token',
+    })
+    assert.deepEqual(result, { manageToken: 'new-token', created: true })
+    assert.match(client.calls.create[0]._id, /^updateSubscriber\.[0-9a-f-]{36}$/)
+  }
 })

@@ -12,6 +12,7 @@ import {
   buildTrialSummaryDoc,
 } from '@/lib/studySubmissions'
 import { applyStudyPatch } from '@/lib/studyApprovals'
+import { privateRecordId } from '@/lib/privateRecords'
 import { onePerStudy, publishedOnly, publishedStudyId } from '@/lib/studyRecords'
 import { revalidateStudyPages } from '@/lib/studyRevalidation'
 import {
@@ -670,6 +671,7 @@ export async function POST(request) {
       email: session?.email || '',
     }
     const submission = await writeClient.create({
+      _id: privateRecordId('studySubmission'),
       _type: 'studySubmission',
       title: payload.title,
       action: 'create',
@@ -813,6 +815,7 @@ export async function PATCH(request) {
       email: session?.email || '',
     }
     const submission = await writeClient.create({
+      _id: privateRecordId('studySubmission'),
       _type: 'studySubmission',
       title: payload.title,
       action: 'update',

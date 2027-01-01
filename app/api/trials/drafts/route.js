@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { sanityFetch, writeClient } from '@/lib/sanity'
+import { writeClient } from '@/lib/sanity'
+import { PUBLISHED_RECORD_FILTER, privateRecordId } from '@/lib/privateRecords'
 import { normalizeStudyPayload, sanitizeString } from '@/lib/studySubmissions'
 import { getScopedAdminSession } from '@/lib/adminSessions'
 import { getSessionAccess, hasRequiredAccess } from '@/lib/authAccess'
@@ -57,8 +58,8 @@ export async function GET(request) {
 
   try {
     const email = sanitizeString(session.email)
-    const draft = await sanityFetch(
-      `*[_type == "studyDraft" && email == $email] | order(savedAt desc)[0]{
+    const draft = await writeClient.fetch(
+      `*[_type == "studyDraft" && email == $email && ${PUBLISHED_RECORD_FILTER}] | order(savedAt desc)[0]{
         _id,
         savedAt,
         data
@@ -94,8 +95,8 @@ export async function POST(request) {
     const title = sanitizeString(raw?.title) || data.title || 'Untitled study'
     const email = sanitizeString(session.email)
 
-    const existing = await sanityFetch(
-      `*[_type == "studyDraft" && email == $email] | order(savedAt desc)[0]{ _id }`,
+    const existing = await writeClient.fetch(
+      `*[_type == "studyDraft" && email == $email && ${PUBLISHED_RECORD_FILTER}] | order(savedAt desc)[0]{ _id }`,
       { email }
     )
 
@@ -107,6 +108,7 @@ export async function POST(request) {
         .commit()
     } else {
       draft = await writeClient.create({
+        _id: privateRecordId('studyDraft'),
         _type: 'studyDraft',
         email,
         savedAt,
@@ -148,7 +150,7 @@ export async function DELETE(request) {
 
   try {
     const email = sanitizeString(session.email)
-    const drafts = await sanityFetch(
+    const drafts = await writeClient.fetch(
       `*[_type == "studyDraft" && email == $email]{ _id }`,
       { email }
     )
