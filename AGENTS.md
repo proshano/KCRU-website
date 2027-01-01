@@ -52,6 +52,7 @@ A clinical research team website built with Next.js (App Router), Sanity CMS, an
 
 - Public paper, profile, and share links go directly to their destinations. Use `getPublicationHref` for paper titles and `getShareButtons` for share actions. Keep `/go` and its host allowlist for old links only. Generating a local redirect for every paper and share action produced thousands of crawlable URLs.
 - `descriptionText` and `normalizeDescription` in `lib/metaDescription.js` make the descriptions for search results. The SEO refresh stores one for each study and profile. With `source: 'fallback'` it is only the start of the page's own summary or bio, already cut, so these pages use the whole text instead. A long description ends at a whole word.
+- `buildStudySchema` in `lib/studySchema.js` describes a study as schema.org `MedicalStudy`. The pages used `ClinicalTrial` before, which schema.org does not have. Search engines skip a property that the type lacks, so look it up before adding one (`tests/studySchema.test.js` has the list). There is none for investigators or dates.
 - `next.config.js` sends `X-Robots-Tag: noindex` on `/trials/manage`, its `/login` destination, and `/go`. Allow crawlers to read these responses in `app/robots.js`. Blocking the Study Manager in robots.txt left its URL indexed. Access still requires a coordinator session.
 
 ## Maintenance Mode
