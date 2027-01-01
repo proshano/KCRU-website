@@ -1,7 +1,7 @@
 import { cache } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { liveClient, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
 import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import JsonLd from '@/app/components/JsonLd'
@@ -31,9 +31,12 @@ export const revalidate = 43200
 const fetchTrial = cache((slug) => liveClient.fetch(queries.trialBySlug, { slug }))
 
 // Every study page is prerendered at deploy time, so a deploy does not leave the first
-// visitor to each study waiting for the render. New studies still render on demand.
+// visitor to each study waiting for the render. So are the redirects from the addresses a
+// study had before. New studies still render on demand.
 export async function generateStaticParams() {
-  return toSlugParams(await sanityFetch(queries.sitemapTrials))
+  const studies = await sanityFetch(queries.sitemapTrials)
+  const moved = studies.flatMap((study) => study.previousSlugs || []).map((slug) => ({ slug }))
+  return toSlugParams([...studies, ...moved])
 }
 
 export async function generateMetadata({ params }) {
@@ -106,6 +109,10 @@ export default async function TrialDetailPage({ params }) {
   if (!trialRaw) notFound()
   
   const trial = trialRaw
+  const studySlug = trial.slug?.current || trial.slug
+  // The study was found by an address it had before.
+  if (studySlug !== slug) permanentRedirect(`/trials/${studySlug}`)
+
   const config = statusConfig[trial.status] || statusConfig.recruiting
   const isRecruiting = trial.status === 'recruiting'
   const showStatusBanner = !isRecruiting
@@ -119,7 +126,6 @@ export default async function TrialDetailPage({ params }) {
     studyWebsite && { href: studyWebsite, label: 'Study website' },
   ].filter(Boolean)
   const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || ''
-  const studySlug = trial.slug?.current || trial.slug
   const baseUrl = getSiteBaseUrl()
   const canonicalUrl = `${baseUrl}/trials/${studySlug}`
   const schemaStatusMap = {

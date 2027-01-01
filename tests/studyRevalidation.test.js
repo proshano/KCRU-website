@@ -8,9 +8,9 @@ function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 }
 
-// A study whose Studio draft carries another address than its published record.
+// A study whose Studio draft carries another address than its published record, which had one before.
 const dataset = [
-  { _id: 'study', _type: 'trialSummary', title: 'Study', slug: { current: 'old-name' } },
+  { _id: 'study', _type: 'trialSummary', title: 'Study', slug: { current: 'old-name' }, previousSlugs: ['first-name'] },
   { _id: 'drafts.study', _type: 'trialSummary', title: 'Study', slug: { current: 'new-name' } },
   { _id: 'other', _type: 'trialSummary', title: 'Other', slug: { current: 'other' } },
 ]
@@ -18,7 +18,7 @@ const dataset = [
 async function slugsFrom(query) {
   const params = { ids: ['study', 'drafts.study'] }
   const docs = await (await evaluate(parse(query, { params }), { dataset, params })).get()
-  return docs.map((doc) => doc.slug).sort()
+  return docs.flatMap((doc) => [doc.slug, ...(doc.previousSlugs || [])]).sort()
 }
 
 test('a study write refreshes the home page, the list, and the page at every slug', () => {
@@ -32,8 +32,8 @@ test('removing a study refreshes the pages of its published record and its Studi
   const route = source('app/api/trials/manage/route.js')
   const query = route.match(/function getStudyDocsForRemoval\([\s\S]*?`([^`]+)`,\n/)[1]
 
-  assert.deepEqual(await slugsFrom(query), ['new-name', 'old-name'])
-  assert.match(route, /revalidateStudyPages\(\.\.\.docs\.map\(\(doc\) => doc\.slug\)\)/)
+  assert.deepEqual(await slugsFrom(query), ['first-name', 'new-name', 'old-name'])
+  assert.match(route, /revalidateStudyPages\(\.\.\.docs\.flatMap\(\(doc\) => \[doc\.slug, \.\.\.\(doc\.previousSlugs \|\| \[\]\)\]\)\)/)
 })
 
 test('saving a study also refreshes the pages at the addresses it had before', async () => {
@@ -41,8 +41,8 @@ test('saving a study also refreshes the pages at the addresses it had before', a
   const patch = approvals.match(/function applyStudyPatch\([\s\S]*?\n}\n/)[0]
   const query = patch.match(/`([^`]+)`,\n/)[1]
 
-  assert.deepEqual(await slugsFrom(query), ['new-name', 'old-name'])
-  assert.match(patch, /return docs\.map\(\(doc\) => doc\.slug\)/)
+  assert.deepEqual(await slugsFrom(query), ['first-name', 'new-name', 'old-name'])
+  assert.match(patch, /return docs\.flatMap\(\(doc\) => \[doc\.slug, \.\.\.\(doc\.previousSlugs \|\| \[\]\)\]\)/)
 
   // A direct publish and both ways to approve a submission pass them on.
   assert.match(approvals, /previousSlugs = await applyStudyPatch\([\s\S]*slugs: \[slugValue, \.\.\.previousSlugs\]/)

@@ -23,6 +23,17 @@ import AutoSlugInput from '../components/AutoSlugInput'
 
 const hasSiteTeams = ({ document }) => Array.isArray(document?.siteTeams) && document.siteTeams.length > 0
 
+// The Study Manager keeps the old slug of a study by itself. Studio does not, so it tells the
+// person who changes one which slug to keep.
+async function remindToKeepSlug(slug, { document, getClient }) {
+  const published = await getClient({ apiVersion: '2024-01-01' }).fetch(
+    `*[_type == "trialSummary" && _id == $id][0].slug.current`,
+    { id: document._id.replace(/^drafts\./, '') }
+  )
+  if (!published || published === slug?.current || document.previousSlugs?.includes(published)) return true
+  return `Links to the old address will stop working. To keep them, add "${published}" to Previous URL Slugs.`
+}
+
 const trialSummary = {
   name: 'trialSummary',
   title: 'Studies',
@@ -91,8 +102,24 @@ const trialSummary = {
       group: 'basic',
       options: { source: 'title' },
       components: { input: AutoSlugInput },
-      validation: Rule => Rule.required(),
+      validation: Rule => [Rule.required(), Rule.custom(remindToKeepSlug).warning()],
       description: 'Auto-generated from title'
+    },
+    {
+      name: 'previousSlugs',
+      title: 'Previous URL Slugs',
+      type: 'array',
+      group: 'basic',
+      of: [
+        {
+          type: 'string',
+          validation: Rule =>
+            Rule.regex(/^[a-z0-9-]+$/).error('Enter only the last part of the address: lowercase letters, numbers, and hyphens.')
+        }
+      ],
+      validation: Rule => Rule.unique(),
+      description:
+        'Slugs this study had before. Links to them lead to the current page. The Study Manager adds them by itself. If you change the slug here in Studio, add the old one.'
     },
     {
       name: 'status',
