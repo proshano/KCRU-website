@@ -93,6 +93,7 @@ export default async function RootLayout({ children }) {
   const digestPublicEnabled = isResearchDigestPublicEnabled(settings)
   const trialMatchingEnabled = isTrialMatchingAssistantEnabled(settings)
   const siteTitle = resolveSiteTitle(settings)
+  const groupName = settings?.unitName || 'London Kidney Clinical Research'
   const siteDescription = normalizeDescription(resolveSiteDescription(settings))
   const baseUrl = getSiteBaseUrl()
   const socialLinks = settings?.socialLinks || {}
@@ -166,7 +167,7 @@ export default async function RootLayout({ children }) {
               <Link href="/" className="w-48 max-w-full shrink-0 sm:w-52 xl:w-56">
                 <Image
                   src="/brand/london-kidney.svg"
-                  alt={settings?.unitName || 'London Kidney Clinical Research'}
+                  alt={groupName}
                   width={721}
                   height={166}
                   loading="eager"
@@ -194,7 +195,9 @@ export default async function RootLayout({ children }) {
           <footer className={`border-t border-black/[0.08] px-4 sm:px-6 md:px-12 text-sm text-[#888] font-medium mt-6 ${trialMatchingEnabled ? 'pt-12 pb-24 sm:py-12' : 'py-12'}`}>
             <div className="max-w-[1400px] mx-auto">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <span>© {new Date().getFullYear()}</span>
+                {/* Naming the city tells this London from the one in England. */}
+                <span>© {new Date().getFullYear()} {groupName}, London, Ontario, Canada</span>
+                <Link href="/capabilities" prefetch={false} className="hover:text-purple transition-colors">For sponsors and partners</Link>
                 <a
                   href="https://github.com/proshano/KCRU-website"
                   className="hover:text-purple transition-colors"

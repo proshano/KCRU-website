@@ -67,3 +67,16 @@ test('a closed year keeps the title and link of each paper in the page', () => {
   assert.match(heading, /href={getPublicationHref\(pub\)}[\s\S]*{pub\.title}/)
   assert.ok(!item.slice(0, item.indexOf('</h3>')).includes('!titleOnly &&'), 'nothing around the title waits either')
 })
+
+test('the sitemap leaves out pages that have nothing on them yet', () => {
+  const sitemap = source('app/sitemap.js')
+  assert.match(sitemap, /route === '\/opportunities'\) return opportunities\?\.length > 0/)
+  assert.match(sitemap, /route === '\/research-digest'\) return isResearchDigestPublicEnabled\(/)
+})
+
+test('the footer names the group and its city, and links to the page for sponsors', () => {
+  const layout = source('app/layout.js')
+  const footer = layout.slice(layout.indexOf('<footer'), layout.indexOf('</footer>'))
+  assert.match(footer, /{groupName}, London, Ontario, Canada/)
+  assert.match(footer, /href="\/capabilities"/)
+})
