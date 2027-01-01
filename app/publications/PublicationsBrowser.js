@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useState, useMemo, useEffect, useRef } from 'react'
+import { Component, memo, useCallback, useState, useMemo, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import AltmetricScript from '@/app/components/AltmetricScript'
@@ -479,6 +479,29 @@ function YearSections({
   )
 }
 
+/**
+ * The cards of one year. Filling them in makes each one several times taller, which would carry
+ * off the paper somebody is looking at. Searching the page, or following a link to a phrase,
+ * puts a paper in the middle of the screen, so that card stays where it is. This is a class
+ * because no hook can look at the page just before it changes.
+ */
+class YearCards extends Component {
+  getSnapshotBeforeUpdate(previous) {
+    if (!previous.titlesOnly || this.props.titlesOnly || this.props.isAtHeading()) return null
+    const middle = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+    const card = middle?.closest('article')
+    return card ? { card, top: card.getBoundingClientRect().top } : null
+  }
+
+  componentDidUpdate(previous, previousState, kept) {
+    if (kept) window.scrollBy(0, kept.card.getBoundingClientRect().top - kept.top)
+  }
+
+  render() {
+    return <div className="border-t border-black/[0.06] divide-y divide-black/[0.06]">{this.props.children}</div>
+  }
+}
+
 // An open year can contain hundreds of cards. Opening another one should
 // leave those cards alone while it loads.
 const YearBlock = memo(function YearBlock({
@@ -499,17 +522,33 @@ const YearBlock = memo(function YearBlock({
   const deferred = pubs[0]?.deferred
   const loading = deferred && details === undefined
   const incomplete = deferred && !loading && pubs.some(pub => !details?.[getPublicationKey(pub)])
+  const titlesOnly = !isOpen || loading
+
+  // A year can be open before this script runs: somebody was quick, or followed a link to
+  // a phrase on the page, which opens the year around it. Nothing was listening then.
+  const detailsRef = useRef(null)
+  useEffect(() => {
+    if (detailsRef.current?.open) onToggle(year, true)
+  }, [year, onToggle])
+
+  // Somebody who opened the year from its heading is still at the top of the list.
+  const headingUsed = useRef(false)
+  const isAtHeading = () =>
+    headingUsed.current && detailsRef.current.firstElementChild.getBoundingClientRect().bottom > 0
+
   return (
     <section className="border border-black/[0.06] bg-white">
       <details
+        ref={detailsRef}
         className="group"
         open={isOpen}
         onToggle={(event) => {
           const nextOpen = event.currentTarget.open
+          if (!nextOpen) headingUsed.current = false
           if (nextOpen !== isOpen) onToggle(year, nextOpen)
         }}
       >
-        <summary className="flex w-full cursor-pointer list-none items-center justify-between text-left px-6 py-4 hover:bg-[#fafafa] transition-colors">
+        <summary onClick={() => { headingUsed.current = true }} className="flex w-full cursor-pointer list-none items-center justify-between text-left px-6 py-4 hover:bg-[#fafafa] transition-colors">
           <div className="flex items-center gap-4">
             <span className="text-2xl font-bold text-purple">{year}</span>
             {hideYearCounts ? (
@@ -527,7 +566,7 @@ const YearBlock = memo(function YearBlock({
             +
           </span>
         </summary>
-        {isOpen && loading && <p role="status" className="px-6 pb-4 text-sm text-[#666]">Loading publications…</p>}
+        {isOpen && loading && <p role="status" className="px-6 pb-4 text-sm text-[#666]">Loading authors and summaries…</p>}
         {isOpen && incomplete && (
           <p role="status" className="px-6 pb-4 text-sm text-[#666]">
             Some author lists and summaries couldn’t load. You can still open the papers below.{' '}
@@ -536,35 +575,33 @@ const YearBlock = memo(function YearBlock({
             </button>
           </p>
         )}
-        {isOpen && !loading && (
-          <div className="border-t border-black/[0.06] divide-y divide-black/[0.06]">
-            {pubs.map((pub) => (
-              <PublicationItem
-                key={getPublicationKey(pub)}
-                pub={deferred ? { ...pub, ...details?.[getPublicationKey(pub)] } : pub}
-                researchers={researchers}
-                provenance={provenance}
-                altmetricEnabled={altmetricEnabled}
-                onTagClick={onTagClick}
-                activeFilter={activeFilter}
-              />
-            ))}
-          </div>
-        )}
+        {/* The titles and links stay in the page while the year is closed, because search
+            engines do not open it. The rest of each card waits until somebody does. */}
+        <YearCards titlesOnly={titlesOnly} isAtHeading={isAtHeading}>
+          {pubs.map((pub) => (
+            <PublicationItem
+              key={getPublicationKey(pub)}
+              pub={deferred && !titlesOnly ? { ...pub, ...details?.[getPublicationKey(pub)] } : pub}
+              titleOnly={titlesOnly}
+              researchers={researchers}
+              provenance={provenance}
+              altmetricEnabled={altmetricEnabled}
+              onTagClick={onTagClick}
+              activeFilter={activeFilter}
+            />
+          ))}
+        </YearCards>
       </details>
     </section>
   )
 })
 
-function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTagClick, activeFilter }) {
-  const shareButtons = getShareButtons(pub)
-  const matchedResearchers = findResearchersForPublication(pub, researchers, provenance)
-  const hasAltmetricId = Boolean(pub?.doi || pub?.pmid)
-  const showAltmetric = altmetricEnabled && hasAltmetricId
-
+// `titleOnly` leaves out everything but the title, the link, and the journal. The anchor id
+// waits as well, so a #paper-… link scrolls once the cards have their full height.
+function PublicationItem({ pub, titleOnly, researchers, provenance, altmetricEnabled, onTagClick, activeFilter }) {
   return (
     <article
-      id={getPublicationAnchorId(pub) || undefined}
+      id={titleOnly ? undefined : getPublicationAnchorId(pub) || undefined}
       className="p-6 space-y-3 bg-white border border-black/[0.05] shadow-sm rounded scroll-mt-36 md:scroll-mt-24 target:ring-2 target:ring-purple"
     >
       <div className="flex flex-wrap items-start gap-4">
@@ -579,42 +616,70 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
               {pub.title}
             </a>
           </h3>
-          <p className="text-sm text-[#666]">{pub.authors?.join(', ')}</p>
+          {!titleOnly && <p className="text-sm text-[#666]">{pub.authors?.join(', ')}</p>}
           <p className="text-xs text-[#888] font-medium">
             {pub.journal} {pub.year && `· ${pub.year}`}
           </p>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            {shareButtons.map((btn) => (
-              <a
-                key={btn.platform}
-                href={btn.url}
-                target="_blank"
-                rel="nofollow noopener noreferrer"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.08] bg-white text-purple hover:bg-purple/5 transition-colors"
-                aria-label={btn.ariaLabel}
-              >
-                {shareIcons[btn.icon] ? (
-                  <span dangerouslySetInnerHTML={{ __html: shareIcons[btn.icon] }} />
-                ) : (
-                  <span>↗</span>
-                )}
-              </a>
-            ))}
-          </div>
-          {showAltmetric && (
-            <div
-              className="altmetric-embed"
-              data-badge-type="donut"
-              data-badge-popover="right"
-              data-link-target="_blank"
-              data-doi={pub.doi || undefined}
-              data-pmid={pub.doi ? undefined : pub.pmid}
-            />
-          )}
-        </div>
+        {!titleOnly && <PublicationActions pub={pub} altmetricEnabled={altmetricEnabled} />}
       </div>
+      {!titleOnly && (
+        <PublicationDetails
+          pub={pub}
+          researchers={researchers}
+          provenance={provenance}
+          onTagClick={onTagClick}
+          activeFilter={activeFilter}
+        />
+      )}
+    </article>
+  )
+}
+
+function PublicationActions({ pub, altmetricEnabled }) {
+  const shareButtons = getShareButtons(pub)
+  const hasAltmetricId = Boolean(pub?.doi || pub?.pmid)
+  const showAltmetric = altmetricEnabled && hasAltmetricId
+
+  return (
+    <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap">
+        {shareButtons.map((btn) => (
+          <a
+            key={btn.platform}
+            href={btn.url}
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.08] bg-white text-purple hover:bg-purple/5 transition-colors"
+            aria-label={btn.ariaLabel}
+          >
+            {shareIcons[btn.icon] ? (
+              <span dangerouslySetInnerHTML={{ __html: shareIcons[btn.icon] }} />
+            ) : (
+              <span>↗</span>
+            )}
+          </a>
+        ))}
+      </div>
+      {showAltmetric && (
+        <div
+          className="altmetric-embed"
+          data-badge-type="donut"
+          data-badge-popover="right"
+          data-link-target="_blank"
+          data-doi={pub.doi || undefined}
+          data-pmid={pub.doi ? undefined : pub.pmid}
+        />
+      )}
+    </div>
+  )
+}
+
+function PublicationDetails({ pub, researchers, provenance, onTagClick, activeFilter }) {
+  const matchedResearchers = findResearchersForPublication(pub, researchers, provenance)
+
+  return (
+    <>
       {matchedResearchers.length > 0 && (
         <div className="flex flex-wrap gap-2 text-sm">
           {matchedResearchers.map((r) => {
@@ -639,7 +704,7 @@ function PublicationItem({ pub, researchers, provenance, altmetricEnabled, onTag
         </p>
       )}
       <ClassificationTags pub={pub} onTagClick={onTagClick} activeFilter={activeFilter} />
-    </article>
+    </>
   )
 }
 

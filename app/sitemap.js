@@ -22,19 +22,25 @@ const STATIC_ROUTES = [
   '/llms.txt'
 ]
 
-function getStaticRoutes(settings = {}) {
-  if (isResearchDigestPublicEnabled(settings)) return STATIC_ROUTES
-  return STATIC_ROUTES.filter((route) => route !== '/research-digest')
+function getStaticRoutes(settings, opportunities) {
+  return STATIC_ROUTES.filter((route) => {
+    if (route === '/research-digest') return isResearchDigestPublicEnabled(settings || {})
+    // An empty page has nothing to offer a search engine.
+    if (route === '/opportunities') return opportunities?.length > 0
+    return true
+  })
 }
 
 export default async function sitemap() {
   const baseUrl = getSiteBaseUrl()
   // Let failed reads reject so ISR can retain the complete sitemap.
-  const [settings, researchers, trials, news] = await Promise.all([
+  const today = new Date().toISOString().slice(0, 10)
+  const [settings, researchers, trials, news, opportunities] = await Promise.all([
     sanityFetch(queries.publicSiteSettings),
     sanityFetch(queries.sitemapResearchers),
     sanityFetch(queries.sitemapTrials),
-    sanityFetch(queries.sitemapNews)
+    sanityFetch(queries.sitemapNews),
+    sanityFetch(queries.approvedResearchOpportunities, { today })
   ])
 
   // Only report a modification date when the content has one. Regenerating
@@ -44,7 +50,7 @@ export default async function sitemap() {
     lastModified: row._updatedAt || row.publishedAt || undefined,
   }))
   return [
-    ...getStaticRoutes(settings).map(route => ({ url: `${baseUrl}${route}` })),
+    ...getStaticRoutes(settings, opportunities).map(route => ({ url: `${baseUrl}${route}` })),
     ...entries('team', researchers),
     ...entries('trials', trials),
     ...entries('news', news),

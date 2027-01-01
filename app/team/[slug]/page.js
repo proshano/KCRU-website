@@ -7,7 +7,7 @@ import { isPublicationExcluded } from '@/lib/publicationExclusions'
 import { getProvenanceIds } from '@/lib/publicationIdentity'
 import { pickProvenanceForPublications, buildPublicationBrowserRecords } from '@/lib/publicationUtils'
 import PublicationsBrowser from '@/app/publications/PublicationsBrowser'
-import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
+import { buildOpenGraph, buildTwitterMetadata, descriptionText, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
 import JsonLd from '@/app/components/JsonLd'
 
 // Scheduled and manual PubMed updates also invalidate researcher profiles.
@@ -40,8 +40,7 @@ export async function generateMetadata({ params }) {
   const siteTitle = resolveSiteTitle(settings)
   const title = profile.name
   const description = normalizeDescription(
-    profile.seo?.description ||
-    profile.bio ||
+    descriptionText(profile.seo, profile.bio) ||
     (profile.role ? `${profile.role} at ${siteTitle}.` : `${profile.name} is part of the ${siteTitle} team.`)
   )
   const canonical = `/team/${profile.slug?.current || slug}`
@@ -107,7 +106,7 @@ export default async function TeamMemberPage({ params }) {
   const profileSlug = profile.slug?.current || profile.slug || slug
   const profileUrl = `${baseUrl}/team/${profileSlug}`
   const sameAs = []
-  const bioDescription = normalizeDescription(profile.seo?.description || profile.bio || '', 200)
+  const bioDescription = normalizeDescription(descriptionText(profile.seo, profile.bio), 200)
 
   if (profile.twitter) {
     sameAs.push(`https://twitter.com/${profile.twitter.replace('@', '')}`)

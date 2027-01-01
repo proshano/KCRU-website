@@ -3,7 +3,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { liveClient, sanityFetch, queries, toSlugParams, urlFor } from '@/lib/sanity'
-import { buildOpenGraph, buildTwitterMetadata, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
+import { buildOpenGraph, buildTwitterMetadata, descriptionText, getSiteBaseUrl, normalizeDescription, resolveSiteTitle } from '@/lib/seo'
+import { buildStudySchema } from '@/lib/studySchema'
 import JsonLd from '@/app/components/JsonLd'
 import {
   listTeamInvestigators,
@@ -50,8 +51,7 @@ export async function generateMetadata({ params }) {
   const siteTitle = resolveSiteTitle(settings)
   const title = trial.title
   const description = normalizeDescription(
-    trial.seo?.description ||
-    trial.laySummary ||
+    descriptionText(trial.seo, trial.laySummary) ||
     `Learn about the ${trial.title} study from ${siteTitle}.`
   )
   const canonical = `/trials/${trial.slug?.current || slug}`
@@ -122,19 +122,10 @@ export default async function TrialDetailPage({ params }) {
   const studySlug = trial.slug?.current || trial.slug
   const baseUrl = getSiteBaseUrl()
   const canonicalUrl = `${baseUrl}/trials/${studySlug}`
-  const schemaStatusMap = {
-    recruiting: 'Recruiting',
-    coming_soon: 'NotYetRecruiting',
-    active_not_recruiting: 'ActiveNotRecruiting',
-    completed: 'Completed',
-    closed: 'Completed'
-  }
-  const schemaStatus = schemaStatusMap[trial.status]
   const schemaDescription = normalizeDescription(
-    trial.seo?.description || trial.laySummary || trial.ctGovData?.briefSummary || `Learn about the ${trial.title} study.`,
+    descriptionText(trial.seo, trial.laySummary || trial.ctGovData?.briefSummary) || `Learn about the ${trial.title} study.`,
     280
   )
-  const keywords = (trial.therapeuticAreas || []).map(area => area?.name).filter(Boolean)
   const teams = resolveStudyTeams(trial)
   const investigators = listTeamInvestigators(teams)
   const locations = recruitmentSiteNames(trial)
@@ -158,44 +149,9 @@ export default async function TrialDetailPage({ params }) {
     }))
     .filter((block) => listEveryTeam || !block.enrolling || block.contact)
 
-  const trialSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'ClinicalTrial',
-    name: trial.title,
-    url: canonicalUrl
-  }
-
-  if (schemaDescription) trialSchema.description = schemaDescription
-  if (schemaStatus) trialSchema.status = schemaStatus
-  if (trial.nctId) {
-    trialSchema.identifier = {
-      '@type': 'PropertyValue',
-      propertyID: 'NCT',
-      value: trial.nctId
-    }
-  }
-  if (trial.ctGovData?.sponsor) {
-    trialSchema.sponsor = {
-      '@type': 'Organization',
-      name: trial.ctGovData.sponsor
-    }
-  }
-  if (investigators.length) {
-    const people = investigators.map((pi) => ({ '@type': 'Person', name: pi.name }))
-    trialSchema.principalInvestigator = people.length === 1 ? people[0] : people
-  }
-  if (Array.isArray(trial.recruitmentSites) && trial.recruitmentSites.length) {
-    trialSchema.studyLocation = trial.recruitmentSites
-      .filter((site) => site?.name)
-      .map((site) => ({ '@type': 'Hospital', name: site.name }))
-  }
-  if (trial.ctGovData?.startDate) trialSchema.startDate = trial.ctGovData.startDate
-  if (trial.ctGovData?.completionDate) trialSchema.endDate = trial.ctGovData.completionDate
-  if (keywords.length) trialSchema.keywords = keywords.join(', ')
-
   return (
     <main className="max-w-4xl mx-auto px-6 md:px-12 py-12">
-      <JsonLd data={trialSchema} />
+      <JsonLd data={buildStudySchema(trial, { url: canonicalUrl, description: schemaDescription })} />
       {/* Breadcrumb */}
       <nav className="mb-8">
         <Link href="/trials" prefetch={false} className="text-sm text-gray-500 hover:text-purple transition">
