@@ -53,3 +53,17 @@ test('crawlers can see noindex on the Study Manager redirect and its login desti
     assert.ok(!source('app/robots.js').includes(`'${path}'`), path)
   }
 })
+
+test('a closed year keeps the title and link of each paper in the page', () => {
+  // Search engines do not open a year, so a list that waits for a click is a list they never see.
+  const browser = source('app/publications/PublicationsBrowser.js')
+  const year = browser.match(/const YearBlock = memo\([\s\S]*?\n}\)\n/)[0]
+  const list = year.slice(year.indexOf('<YearCards'))
+  assert.match(list, /^<YearCards [^\n]*>\n\s*{pubs\.map\(\(pub\) => \(\n\s*<PublicationItem\n/)
+  assert.ok(!/isOpen &&|titlesOnly &&/.test(year.slice(year.lastIndexOf('</p>'))), 'the list itself has no condition')
+
+  const item = browser.match(/function PublicationItem\([\s\S]*?\n}\n/)[0]
+  const heading = item.slice(item.indexOf('<h3'), item.indexOf('</h3>'))
+  assert.match(heading, /href={getPublicationHref\(pub\)}[\s\S]*{pub\.title}/)
+  assert.ok(!item.slice(0, item.indexOf('</h3>')).includes('!titleOnly &&'), 'nothing around the title waits either')
+})
